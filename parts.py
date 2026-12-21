@@ -246,12 +246,14 @@ class Assembly:
         ring(p[-1])
         self.skin(name,mat,rings,50)
 
+    def definition(self):
+        return dict(materials=self.materials,groups=self.groups,parts=self.parts)
+
     def export(self,stem,executable=None):
         stem=Path(stem)
         stem.parent.mkdir(parents=True,exist_ok=True)
         src=stem.with_suffix(".json")
-        payload=dict(materials=self.materials,groups=self.groups,parts=self.parts)
-        src.write_text(json.dumps(payload,separators=(",",":"),allow_nan=False),encoding="utf-8")
+        src.write_text(json.dumps(self.definition(),separators=(",",":"),allow_nan=False),encoding="utf-8")
         exe=executable or Path(__file__).resolve().with_name("forge.exe")
         proc=subprocess.run([exe,src,stem.with_suffix(".glb")],capture_output=True)
         if proc.returncode:
