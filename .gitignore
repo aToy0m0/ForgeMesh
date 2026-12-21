@@ -28,3 +28,5 @@
 !/test_groups.py
 !/parts.py
 !/test_parts.py
+!/studio.cpp
+!/studio.py
