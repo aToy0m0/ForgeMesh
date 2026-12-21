@@ -50,6 +50,10 @@ output,#stats,#travel{font-variant-numeric:tabular-nums}
 .note{color:var(--muted);font-size:13px;line-height:1.55;margin:9px 0 0;overflow-wrap:anywhere}
 #travel,#gaps{white-space:pre-line;font-variant-numeric:tabular-nums}
 #gaps{max-height:100px;overflow:auto;padding:7px 9px;background:#edf2f4;border-radius:5px}
+#guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#guide line{stroke:#a84712;stroke-width:1.75;stroke-dasharray:5 4}
+#guide circle{fill:white;stroke:#a84712;stroke-width:1.8}
+#explodeLabel{margin-top:13px}#restore{min-height:28px;font-size:13px;padding:3px 9px}
 #trials{flex-wrap:wrap}
 #trials button{min-height:28px;font-size:13px;padding:3px 8px}
 #solo{font-size:13px;flex:1}
@@ -73,6 +77,7 @@ output,#stats,#travel{font-variant-numeric:tabular-nums}
   <img id="poster" alt="" hidden>
   <div id="cameras"></div>
   <div class="tools"><button id="plus">+</button><button id="minus">−</button></div>
+  <svg id="guide" style="display:none" aria-hidden="true"><line/><circle r="4"/></svg>
   <span id="pivot" hidden></span>
   <div id="hint"><span data-t="hint"></span></div>
   <div id="unsupported" data-t="offline" hidden></div>
@@ -92,6 +97,9 @@ output,#stats,#travel{font-variant-numeric:tabular-nums}
     <div id="trials" class="row" hidden></div>
     <div id="gaps" class="note" hidden></div>
     <p class="note" data-t="pin"></p>
+    <label id="explodeLabel" for="explode" data-t="explode"></label>
+    <div class="row"><input id="explode" type="range" min="0" max="100" value="0"><output id="spread">0%</output><button id="restore" data-t="restore" disabled></button></div>
+    <p id="spacing" class="note" data-t="spacing" hidden></p>
   </section>
   <section id="slice">
     <label for="plane" data-t="section"></label>
