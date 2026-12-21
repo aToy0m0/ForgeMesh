@@ -79,3 +79,4 @@
 !/test_slice_mesh.py
 !/contours.py
 !/test_contours.py
+!/test_groove.py
