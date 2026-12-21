@@ -142,7 +142,13 @@ class Assembly:
         denom=np.sum(bisector*inside,axis=1)
         if min(denom)<1e-6:
             raise ValueError("collapsed outline "+name)
-        inset=p+bisector*(bevel/denom[:,None])
+        offset=bisector/denom[:,None]
+        rate=np.sum((offset-np.roll(offset,-1,axis=0))*edge,axis=1)/lengths
+        shrinking=rate>1e-9
+        if np.any(shrinking):
+            bevel=min(bevel,.85*np.min(lengths[shrinking]/rate[shrinking]))
+            t=min(bevel/np.linalg.norm(v),.45)
+        inset=p+offset*bevel
         self.skin(name,mat,[inset,p+t*v,p+(1-t)*v,inset+v],crease)
 
     def block(self,name,mat,center,size,bevel=0,corner=0,axes=np.eye(3)):
