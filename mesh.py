@@ -90,7 +90,8 @@ def transform(pos, normals, op, pivot):
         i,j = (axis+1)%3,(axis+2)%3
         c,s = np.cos(angle),np.sin(angle)
         matrix[[i,j]] = np.array([[c,-s],[s,c]]) @ matrix[[i,j]]
-    pos[:] = (pos-pivot) @ matrix.T + pivot + move
+    if not np.array_equal(matrix,np.eye(3)) or move.any():
+        pos[:] = (pos-pivot) @ matrix.T + pivot + move
     normals[:] = normals @ np.linalg.inv(matrix)
     normals[:] /= np.linalg.norm(normals,axis=1,keepdims=True)
     check(np.isfinite(pos).all() and np.isfinite(normals).all(), "nonfinite geometry")
