@@ -37,6 +37,7 @@ class Solids:
         self.bodies={}
         self.inputs={}
         self.cuts={}
+        self.inserts={}
         self.names={}
         self.history=[]
         doc=self.doc
@@ -57,6 +58,7 @@ class Solids:
             name=node["name"]
             self.inputs[name]=[]
             self.cuts[name]=[]
+            self.inserts[name]=[]
             for p in doc["meshes"][node["mesh"]]["primitives"]:
                 check("solids" in p.get("extras",{}),"missing component ids")
                 for part,_,_ in p["extras"]["solids"]:
@@ -66,11 +68,15 @@ class Solids:
             self.colors[body.original_id()]=self.names[label]
             self.labels[body.original_id()]=label
             bucket=self.cuts if label.startswith(key+"_CUT_") else self.inputs
+            if label.startswith(key+"_ADD_"):
+                bucket=self.inserts
             bucket[key].append(body)
         for name,items in self.inputs.items():
             shape=union(items)
             if self.cuts[name]:
                 shape=shape-union(self.cuts[name])
+            if self.inserts[name]:
+                shape=union([shape,*self.inserts[name]])
             assert_body(shape,name)
             self.bodies[name]=shape
 
@@ -119,7 +125,7 @@ class Solids:
                 continue
             name=node["name"]
             mesh=doc["meshes"][node["mesh"]]
-            body=self.bodies[name]
+            body=self.bodies[name].with_precision(1e-6).remove_degenerates().simplify(1e-6)
             assert_body(body,name)
             out=body.calculate_normals(crease).to_mesh64()
             v=out.vert_properties
