@@ -4,6 +4,11 @@ from parts import *
 from compare import load,world
 from inspect_mesh import topology,solids
 
+patch=[[(0,0,0),(2,0,0),(0,0,1)],[(0,2,0),(2,2,2),(0,2,1)]]
+for u,v,z in [(.75,.25,.5),(.25,.75,.5),(1,1,2),(0,0,0)]:
+    hit,normal=surface_anchor(patch,0,u,v,-Z)
+    assert np.allclose(hit,[2*u,2*v,z]) and normal@Z<0
+
 m=Assembly()
 m.material("alloy","909090")
 m.group("Carrier")

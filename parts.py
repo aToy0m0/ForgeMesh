@@ -48,6 +48,34 @@ def pattern(a,b,count):
     return np.linspace(a,b,count) if count>1 else np.array([(np.asarray(a)+b)*.5])
 
 
+def surface_anchor(rings,edge,u,v,outward):
+    """Point and oriented normal on a side strip of an open section loft.
+
+    u follows one edge. v follows the ring index from first to last. Split
+    each cell along its real mesh diagonal, including on nonplanar panels.
+    """
+    p=np.asarray(rings,float)
+    if (p.ndim!=3 or p.shape[2]!=3 or p.shape[0]<2 or p.shape[1]<3 or
+        not 0<=edge<p.shape[1] or not (0<=u<=1 and 0<=v<=1)):
+        raise ValueError("invalid anchor")
+    t=v*(len(p)-1)
+    row=min(int(t),len(p)-2)
+    t-=row
+    j=(edge+1)%p.shape[1]
+    a,b=p[row,[edge,j]]
+    d,c=p[row+1,[edge,j]]
+    if u>=t:
+        pos=a*(1-u)+b*(u-t)+c*t
+        normal=unit(np.cross(b-a,c-a))
+    else:
+        pos=a*(1-t)+c*u+d*(t-u)
+        normal=unit(np.cross(c-a,d-a))
+    side=normal@unit(outward)
+    if abs(side)<1.e-7:
+        raise ValueError("anchor orientation is tangent to face")
+    return pos,normal if side>0 else -normal
+
+
 def pitch_path(points,count):
     """Equally spaced centers and tangents on a closed polyline."""
     p=np.asarray(points,float)
