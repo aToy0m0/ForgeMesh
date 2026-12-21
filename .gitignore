@@ -95,3 +95,5 @@
 !/finish.js
 !/test_finish_editor.py
 !/test_rig_alloy.py
+!/rig_studio.py
+!/test_rig_studio.py
