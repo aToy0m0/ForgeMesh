@@ -1,0 +1,662 @@
+{
+  "materials": [
+    {
+      "name": "ceramic",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.63,
+          0.69,
+          0.72,
+          1
+        ],
+        "metallicFactor": 0.3,
+        "roughnessFactor": 0.4
+      }
+    },
+    {
+      "name": "carbon",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.026,
+          0.04,
+          0.06,
+          1
+        ],
+        "metallicFactor": 0.3,
+        "roughnessFactor": 0.4
+      }
+    },
+    {
+      "name": "amber",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.98,
+          0.25,
+          0.025,
+          1
+        ],
+        "metallicFactor": 0.3,
+        "roughnessFactor": 0.4
+      }
+    },
+    {
+      "name": "cyan",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.02,
+          0.87,
+          1,
+          1
+        ],
+        "metallicFactor": 0.3,
+        "roughnessFactor": 0.4
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "hull",
+      "material": "ceramic",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "rotate": [
+        0,
+        0,
+        0
+      ],
+      "power": 3.6,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          22,
+          18
+        ],
+        [
+          3,
+          29,
+          23
+        ],
+        [
+          10,
+          34,
+          26
+        ],
+        [
+          27,
+          35,
+          27
+        ],
+        [
+          32,
+          33,
+          25
+        ],
+        [
+          35,
+          27,
+          21
+        ]
+      ]
+    },
+    {
+      "id": "band",
+      "material": "carbon",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "rotate": [
+        0,
+        0,
+        0
+      ],
+      "power": 3.6,
+      "segments": 48,
+      "rings": [
+        [
+          12,
+          34,
+          26
+        ],
+        [
+          14,
+          35.5,
+          27.5
+        ],
+        [
+          22,
+          36,
+          28
+        ],
+        [
+          24,
+          34,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "turret",
+      "material": "carbon",
+      "at": [
+        0,
+        0,
+        34
+      ],
+      "rotate": [
+        0,
+        0,
+        0
+      ],
+      "power": 2,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          20,
+          17
+        ],
+        [
+          5,
+          20,
+          17
+        ],
+        [
+          6,
+          18,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "head",
+      "material": "ceramic",
+      "at": [
+        0,
+        0,
+        39
+      ],
+      "rotate": [
+        0,
+        0,
+        0
+      ],
+      "power": 4,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          20,
+          14
+        ],
+        [
+          4,
+          27,
+          19
+        ],
+        [
+          21,
+          27,
+          19
+        ],
+        [
+          25,
+          24,
+          17
+        ],
+        [
+          27,
+          19,
+          13
+        ]
+      ]
+    },
+    {
+      "id": "rim",
+      "material": "carbon",
+      "at": [
+        0,
+        -16,
+        52
+      ],
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "power": 3.5,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          18,
+          10
+        ],
+        [
+          5,
+          18,
+          10
+        ],
+        [
+          6,
+          17,
+          9
+        ]
+      ]
+    },
+    {
+      "id": "bezel",
+      "material": "amber",
+      "at": [
+        0,
+        -21,
+        52
+      ],
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "power": 3.5,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          14,
+          8
+        ],
+        [
+          2,
+          14,
+          8
+        ],
+        [
+          3,
+          13,
+          7
+        ]
+      ]
+    },
+    {
+      "id": "glass",
+      "material": "carbon",
+      "at": [
+        0,
+        -23,
+        52
+      ],
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "power": 3.5,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          12,
+          6
+        ],
+        [
+          2,
+          12,
+          6
+        ],
+        [
+          3,
+          11,
+          5
+        ]
+      ]
+    },
+    {
+      "id": "sensor",
+      "material": "cyan",
+      "at": [
+        0,
+        -25,
+        52
+      ],
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "power": 3.5,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          8,
+          3.5
+        ],
+        [
+          1,
+          8,
+          3.5
+        ],
+        [
+          2,
+          7,
+          2.5
+        ]
+      ]
+    },
+    {
+      "id": "pod_L",
+      "material": "amber",
+      "at": [
+        -37,
+        0,
+        4
+      ],
+      "rotate": [
+        0,
+        0,
+        0
+      ],
+      "power": 3,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          6,
+          13
+        ],
+        [
+          4,
+          10,
+          19
+        ],
+        [
+          20,
+          10,
+          19
+        ],
+        [
+          24,
+          7,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "hub_L",
+      "material": "carbon",
+      "at": [
+        -44,
+        0,
+        16
+      ],
+      "rotate": [
+        0,
+        -90,
+        0
+      ],
+      "power": 2,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          9,
+          9
+        ],
+        [
+          5,
+          9,
+          9
+        ],
+        [
+          6,
+          8,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "led_L_0",
+      "material": "cyan",
+      "at": [
+        -19,
+        -24,
+        18
+      ],
+      "rotate": [
+        90,
+        0,
+        -15
+      ],
+      "power": 4,
+      "segments": 16,
+      "rings": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          4,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "led_L_1",
+      "material": "cyan",
+      "at": [
+        -23,
+        -23,
+        18
+      ],
+      "rotate": [
+        90,
+        0,
+        -15
+      ],
+      "power": 4,
+      "segments": 16,
+      "rings": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          4,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "led_L_2",
+      "material": "cyan",
+      "at": [
+        -27,
+        -21,
+        18
+      ],
+      "rotate": [
+        90,
+        0,
+        -15
+      ],
+      "power": 4,
+      "segments": 16,
+      "rings": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          4,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "pod_R",
+      "material": "amber",
+      "at": [
+        37,
+        0,
+        4
+      ],
+      "rotate": [
+        0,
+        0,
+        0
+      ],
+      "power": 3,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          6,
+          13
+        ],
+        [
+          4,
+          10,
+          19
+        ],
+        [
+          20,
+          10,
+          19
+        ],
+        [
+          24,
+          7,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "hub_R",
+      "material": "carbon",
+      "at": [
+        44,
+        0,
+        16
+      ],
+      "rotate": [
+        0,
+        90,
+        0
+      ],
+      "power": 2,
+      "segments": 48,
+      "rings": [
+        [
+          0,
+          9,
+          9
+        ],
+        [
+          5,
+          9,
+          9
+        ],
+        [
+          6,
+          8,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "led_R_0",
+      "material": "cyan",
+      "at": [
+        19,
+        -24,
+        18
+      ],
+      "rotate": [
+        90,
+        0,
+        15
+      ],
+      "power": 4,
+      "segments": 16,
+      "rings": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          4,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "led_R_1",
+      "material": "cyan",
+      "at": [
+        23,
+        -23,
+        18
+      ],
+      "rotate": [
+        90,
+        0,
+        15
+      ],
+      "power": 4,
+      "segments": 16,
+      "rings": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          4,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "led_R_2",
+      "material": "cyan",
+      "at": [
+        27,
+        -21,
+        18
+      ],
+      "rotate": [
+        90,
+        0,
+        15
+      ],
+      "power": 4,
+      "segments": 16,
+      "rings": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          4,
+          1,
+          2
+        ]
+      ]
+    }
+  ]
+}
