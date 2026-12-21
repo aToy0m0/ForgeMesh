@@ -6,3 +6,5 @@ if not exist "%RAPIDJSON_INCLUDE%\rapidjson\document.h" (
   exit /b 2
 )
 cl /nologo /EHsc /O2 /std:c++20 /utf-8 /MT /I"%RAPIDJSON_INCLUDE%" forge.cpp /Fe:forge.exe
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /O2 /std:c++20 /utf-8 /MT /LD surface.cpp /Fe:surface.dll
