@@ -166,7 +166,8 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
     }
     float ao=1.f-float(blocked)/max(1,rays),sun=1.f-float(dark)/max(1,rays);
     if(floor){
-        float fade=sat(1.f-abs(p.depth)/(radius*14));
+        float fade=sat((16.f-abs(p.depth)/radius)*.125f);
+        fade=fade*fade*(3.f-2.f*fade);
         return background*(1-fade*(.23f*(1-sun)+.52f*(1-ao)));
     }
     P diffuse=P{.76f,.84f,1.f}*(.34f+.18f*n.z)+P{1,.94f,.87f}*(1.12f*ndl*(.08f+.92f*sun));
@@ -202,11 +203,11 @@ extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,in
             P color=params[4];
             if(p.index>=0){
                 color=shade(p,mats[p.index],cam,tree,rays,j+1,radius,false,color);
-            }else if(floor&&cam.eye.z>.01f){
+            }else if(floor&&rays&&cam.eye.z>.01f){
                 P origin=cam.center+cam.right*((x+.5f-w*.5f)/scale)+cam.down*((y+.5f-h*.5f)/scale);
-                P v=origin-cam.eye*(origin.z/cam.eye.z);
-                if((v-cam.center).dot(v-cam.center)<radius*radius*42){
-                    Pixel ground{-origin.z/cam.eye.z,v,{0,0,1},{0,0,1},0};
+                float depth=-origin.z/cam.eye.z;
+                if(abs(depth)<radius*16){
+                    Pixel ground{depth,origin+cam.eye*depth,{0,0,1},{0,0,1},0};
                     color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color);
                 }
             }
