@@ -181,6 +181,43 @@ class Assembly:
         self.block(name,mat,np.add(a,b)*.5,[width,depth,np.linalg.norm(np.subtract(b,a))],
                    bevel,corner,axes)
 
+    def tube(self,name,mat,path,radius,bend,n=12,steps=6):
+        """Solid round bar along a polyline with tangent circular bends."""
+        p=np.asarray(path,float)
+        if p.ndim!=2 or p.shape[1]!=3 or len(p)<2 or n<3 or steps<2 or not 0<radius<bend:
+            raise ValueError("invalid tube "+name)
+        edges=np.diff(p,axis=0)
+        direction=[unit(edge) for edge in edges]
+        rings=[]
+        u,v,_=basis(direction[0])
+        angles=np.arange(n)*math.tau/n
+        def ring(center):
+            circle=np.outer(np.cos(angles),u)+np.outer(np.sin(angles),v)
+            rings.append(center+radius*circle)
+        ring(p[0])
+        previous=0
+        for i,(a,b) in enumerate(zip(direction,direction[1:])):
+            normal=np.cross(a,b)
+            angle=math.atan2(np.linalg.norm(normal),a@b)
+            if angle<1.e-7:
+                raise ValueError("redundant tube station "+name)
+            offset=bend*math.tan(angle*.5)
+            if previous+offset>=np.linalg.norm(edges[i])-1.e-6:
+                raise ValueError("tube bends exceed segment "+name)
+            previous=offset
+            start=p[i+1]-a*offset
+            center=start+np.cross(unit(normal),a)*bend
+            ring(start)
+            u0,v0=u,v
+            for j in range(1,steps+1):
+                r=rotation(normal,math.degrees(angle)*j/steps)
+                u,v=r@u0,r@v0
+                ring(center+r@(start-center))
+        if previous>=np.linalg.norm(edges[-1])-1.e-6:
+            raise ValueError("tube bend exceeds last segment "+name)
+        ring(p[-1])
+        self.skin(name,mat,rings,50)
+
     def export(self,stem,executable=None):
         stem=Path(stem)
         stem.parent.mkdir(parents=True,exist_ok=True)
