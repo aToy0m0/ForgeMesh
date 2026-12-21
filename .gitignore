@@ -80,3 +80,5 @@
 !/contours.py
 !/test_contours.py
 !/test_groove.py
+!/balance.py
+!/test_balance.py
