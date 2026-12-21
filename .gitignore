@@ -45,3 +45,7 @@
 !/ue_mesh.py
 !/diagnose.py
 !/test_struts.py
+!/present.py
+!/viewer.html
+!/viewer.js
+!/test_present.py

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>ForgeMesh</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192c39;--muted:#506775;--line:#cdd7dc;--signal:#007264;--font:"Segoe UI","Meiryo",sans-serif}
+body{margin:0;background:#e8edef;color:var(--ink);font:15px/1.5 var(--font)}
+button,select,input{font:inherit;color:inherit;accent-color:var(--signal);cursor:pointer}
+button,select{border:1px solid var(--line);background:#fff;border-radius:6px;min-height:36px;padding:5px 12px}
+button:hover,select:hover{border-color:var(--signal);color:var(--signal)}
+button:active,button.active,button.on{background:var(--ink);border-color:var(--ink);color:white}
+button:disabled{opacity:.44;pointer-events:none}
+:focus-visible{outline:3px solid #169fa3;outline-offset:2px}
+[hidden]{display:none!important}
+header{height:64px;padding:0 28px;background:#142431;display:flex;align-items:center;color:white;gap:22px}
+.logo{font-size:19px;display:flex;gap:11px;align-items:center;font-weight:650;letter-spacing:-.03em}
+.logo:before{content:"";display:block;width:25px;height:23px;transform:skewX(-20deg);
+background:linear-gradient(to bottom,#71e1c9 0 24%,transparent 24% 38%,#71e1c9 38% 62%,transparent 62% 76%,#71e1c9 76%);clip-path:polygon(0 0,100% 0,100% 25%,78% 25%,78% 62%,30% 62%,30% 100%,0 100%)}
+#title{border-left:1px solid #4c5c67;padding-left:21px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:#dfe8ea}
+#lang{margin-left:auto;background:none;border-color:#47606e;font-size:13px;color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 314px;min-height:calc(100dvh - 64px)}
+.stage{position:relative;min-height:520px;background:radial-gradient(ellipse at 42% 46%,#f1f5f6,#d7e0e5 80%,#cad6dc);overflow:hidden}
+canvas,#poster{display:block;position:absolute;width:100%;height:100%;inset:0;object-fit:contain;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#cameras{display:flex;flex-wrap:wrap;position:absolute;top:20px;left:22px;right:116px;gap:4px}
+#cameras button,.tools button{font-weight:600;font-size:13px}
+.tools{display:flex;gap:4px;position:absolute;right:22px;top:20px}
+.tools button{font-size:18px;width:36px;padding:0}
+#hint{position:absolute;left:0;bottom:20px;width:100%;text-align:center;padding:0 10px;font-size:13px;color:var(--muted);pointer-events:none}
+#hint span{background:#f4f7f9ed;border-radius:6px;display:inline-block;padding:6px 11px}
+#pivot{pointer-events:none;border-radius:50%;position:absolute;width:15px;height:15px;transform:translate(-50%,-50%);background:#ff8c41;border:3px solid white;box-shadow:0 0 0 1px #96401d}
+aside{background:#fafcfc;border-left:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:18px;min-width:0}
+aside section{border-bottom:1px solid var(--line);padding-bottom:20px}
+h1{margin:0 0 12px;font-size:20px;letter-spacing:-.025em}
+label,.label{font-weight:650;font-size:14px}
+select,input[type=range]{width:100%;min-width:0}
+select{margin-top:9px}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.row button{flex-shrink:0}
+output{font-size:13px;min-width:50px;text-align:right}
+output,#stats,#travel{font-variant-numeric:tabular-nums}
+#stats{font-size:13px;color:var(--muted)}
+#status{display:flex;gap:9px;align-items:center;font-weight:600;color:var(--signal);font-size:14px}
+#status:before{content:"";background:currentColor;width:9px;height:9px;border-radius:50%;flex-shrink:0}
+#status.bad{color:#b63623}
+.note{color:var(--muted);font-size:13px;line-height:1.55;margin:9px 0 0;overflow-wrap:anywhere}
+#travel{white-space:pre-line}
+#solo{font-size:13px;flex:1}
+#range{font-weight:650;font-size:13px}
+#unsupported{color:#a03518;position:absolute;top:20px;left:20px;right:20px;padding:12px;background:white;border-radius:6px}
+@media(max-width:760px){
+ header{padding:0 13px;gap:12px;height:56px}.logo{font-size:16px}#title{padding-left:12px;font-size:14px}
+ main{display:block}.stage{height:63dvh;min-height:405px}.tools{right:12px;top:60px;flex-direction:column}
+ #cameras{left:10px;right:10px;top:10px;gap:3px}#cameras button{padding:5px 8px;font-size:12px}
+ #hint{bottom:10px;font-size:11px}aside{border-top:1px solid var(--line);padding:18px;gap:15px}
+ aside section{padding-bottom:15px}h1{font-size:17px;margin-bottom:6px}
+}
+@media(min-width:761px){.stage{position:sticky;top:0;height:calc(100dvh - 64px);align-self:start}aside{overflow:auto;max-height:calc(100dvh - 64px)}}
+</style>
+</head>
+<body>
+<header><span class="logo">ForgeMesh</span><span id="title"></span><button id="lang"></button></header>
+<main>
+<section class="stage">
+  <canvas id="canvas" tabindex="0"></canvas>
+  <img id="poster" alt="" hidden>
+  <div id="cameras"></div>
+  <div class="tools"><button id="plus">+</button><button id="minus">−</button></div>
+  <span id="pivot" hidden></span>
+  <div id="hint"><span data-t="hint"></span></div>
+  <div id="unsupported" data-t="offline" hidden></div>
+</section>
+<aside>
+  <section><h1 data-t="heading"></h1><div id="stats"></div></section>
+  <section id="motion" hidden>
+    <label for="pose" data-t="pose"></label>
+    <select id="pose"></select>
+    <div class="row"><button id="play"></button><input type="range" id="time" min="0" value="0"><output id="progress"></output></div>
+    <p class="note" id="travel" hidden></p>
+  </section>
+  <section id="pick">
+    <label for="group" data-t="group"></label>
+    <select id="group"></select>
+    <div class="row"><button id="solo" data-t="solo"></button><span id="range"></span></div>
+    <p class="note" data-t="pin"></p>
+  </section>
+  <section id="slice">
+    <label for="plane" data-t="section"></label>
+    <select id="plane"></select>
+    <div class="row" id="sliceRow" hidden><input type="range" id="cut" min="0" max="100" value="50"><output id="percent"></output></div>
+    <p class="note" data-t="clip"></p>
+  </section>
+  <div><div id="status" role="status"></div><div id="details" class="note"></div></div>
+</aside>
+</main>
+<script type="application/json" id="payload">__MODEL__</script>
+<script>__VIEWER__</script>
+</body>
+</html>
