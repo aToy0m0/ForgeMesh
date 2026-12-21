@@ -144,7 +144,7 @@ def enforce(limits,name,axis,angle,shift):
 
 
 class Rig:
-    def __init__(self,source,inspect=True,limits=None):
+    def __init__(self,source,inspect=True,limits=None,struts=()):
         self.doc,self.data=load(source)
         self.origins={}
         self.parents={}
@@ -166,6 +166,21 @@ class Rig:
         for i in self.doc["scenes"][0]["nodes"]:
             visit(i,None)
         self.limits=None if limits is None else joint_limits(limits,self.parents)
+        self.driven={}
+        for item in struts:
+            check(set(item)=={"sleeve","rod","axis","range_cm"},"invalid strut")
+            a,b=item["sleeve"],item["rod"]
+            axis=unit(y_up(item["axis"]))
+            lo,hi=item["range_cm"]
+            check(np.isfinite([lo,hi]).all() and 0<lo<hi,"invalid strut travel")
+            for name,peer in ((a,b),(b,a)):
+                check(name in self.parents and name not in self.parents.values()
+                      and name not in self.driven and name not in (self.limits or {}),
+                      "expected a unique driven leaf "+name)
+                self.driven[name]=(peer,axis,lo,hi)
+        self.order=sorted(self.parents,key=lambda name:name in self.driven)
+        if self.driven:
+            self.pose({})
         groups={}
         for i,v,idx,p,n in world(self.doc,self.data,True):
             ix=idx.reshape(-1,3)
@@ -184,7 +199,24 @@ class Rig:
             self.bodies[name]=geometry(t,name)
             self.parts[name]=len(self.bodies[name].decompose())
 
-    def pose(self,operations):
+    def _follow(self,name,matrices):
+        peer,axis,lo,hi=self.driven[name]
+        pivot=self.origins[name]
+        end=self.origins[peer]
+        base=matrices.get(self.parents[name],np.eye(4))
+        target=matrices.get(self.parents[peer],np.eye(4))
+        delta=(target@np.r_[end,1]-base@np.r_[pivot,1])[:3]
+        length=np.linalg.norm(delta)*100
+        check(lo-1.e-5<=length<=hi+1.e-5,
+              f"outside strut travel {name} at {length:.5f} cm")
+        # Convert the other endpoint back into this mount's local frame.
+        bind=unit(end-pivot)
+        aim=unit(base[:3,:3].T@delta)
+        check(max(abs(axis@aim),abs(axis@bind))<1.e-5,"out-of-plane strut "+name)
+        angle=np.degrees(np.arctan2(axis@np.cross(bind,aim),bind@aim))
+        return axis,angle,length
+
+    def pose(self,operations,travel=None):
         """Local right-handed Z-up axes, degrees and translations in cm."""
         doc=copy.deepcopy(self.doc)
         nodes={n["name"]:n for n in doc["nodes"]}
@@ -192,7 +224,9 @@ class Rig:
         moved={}
         static=set()
         check(not set(operations)-set(nodes),"unknown group")
-        for name,parent in self.parents.items():
+        check(not set(operations).intersection(self.driven),"cannot move driven endpoints")
+        for name in self.order:
+            parent=self.parents[name]
             op=operations.get(name,{})
             check(not set(op)-{"axis","angle","move"},"unknown motion field")
             node=nodes[name]
@@ -200,7 +234,11 @@ class Rig:
             angle=float(op.get("angle",0))
             check(np.isfinite(angle),"invalid angle")
             shift=y_up(op.get("move",[0,0,0]))/100
-            if self.limits is not None:
+            if name in self.driven:
+                axis,angle,length=self._follow(name,matrices)
+                if travel is not None:
+                    travel[name]=round(float(length),6)
+            elif self.limits is not None:
                 enforce(self.limits,name,axis,angle,shift)
             local=np.eye(4)
             local[:3,:3]=rotation(axis,angle)
@@ -237,10 +275,11 @@ class Rig:
         results=[]
         for k in range(steps+1):
             op=fraction(operations,k/steps)
-            _,bodies,_=self.pose(op)
+            travel={}
+            _,bodies,_=self.pose(op,travel)
             contact=inspect_pose(bodies,tolerance_mm)
             contacts=check_attachments(bodies,links)
-            results.append(dict(step=k,fraction=k/steps,
+            results.append(dict(step=k,fraction=k/steps,travel_cm=travel,
                                 detached=[p for p in contacts if not p["within"]],**contact))
         return results
 
@@ -251,6 +290,7 @@ if __name__=="__main__":
     parser.add_argument("--poses")
     parser.add_argument("--links",help="JSON array of [group, group, maximum gap in mm]")
     parser.add_argument("--limits",help="JSON object of local hinges and linear slides")
+    parser.add_argument("--struts",help="JSON array of driven sleeve and rod endpoints")
     parser.add_argument("--out")
     parser.add_argument("--mm",type=float,default=1)
     parser.add_argument("--steps",type=int,help="intervals to sample from rest to each pose")
@@ -258,7 +298,8 @@ if __name__=="__main__":
     if args.steps is not None and (not args.poses or args.steps<1):
         parser.error("--steps needs --poses and a positive integer")
     limits=json.loads(Path(args.limits).read_text(encoding="utf-8-sig")) if args.limits else None
-    rig=Rig(args.source,limits=limits)
+    struts=json.loads(Path(args.struts).read_text(encoding="utf-8-sig")) if args.struts else []
+    rig=Rig(args.source,limits=limits,struts=struts)
     links=json.loads(Path(args.links).read_text(encoding="utf-8-sig")) if args.links else []
     result=dict(bind=rig.report(args.mm,links))
     if args.poses:
