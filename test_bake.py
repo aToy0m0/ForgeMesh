@@ -50,4 +50,11 @@ with TemporaryDirectory() as tmp:
     assert np.allclose(before.points.min(0),after.points.min(0))
     assert np.allclose(before.points.max(0),after.points.max(0))
     assert np.array_equal(before.render(size=(250,250)),after.render(size=(250,250)))
+    bad=bytearray(data)
+    tri=array(doc,bad,primitive["indices"])[0,0]
+    array(doc,bad,attr["NORMAL"])[tri]*=-2
+    save(out/"bad.glb",doc,bad)
+    audit=diagnose(out/"bad.glb")["primitives"]
+    assert sum(p["invalid_normals"] for p in audit)==1
+    assert sum(p["opposed_faces"] for p in audit)>=1
 print("PASS")
