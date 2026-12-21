@@ -27,3 +27,5 @@ Use a static assembly with separate, uniquely named mesh nodes. List them with `
 - Each sample reports the nearest surface distance to each obstacle. The blocked list contains values below min_gap. A false mount_near means the first moving part is farther from the mount than max_mount_gap. The example assumes meters and illustrative thresholds of 5 and 3 mm.
 
 A zero distance can mean contact or crossing. A small gap cannot prove alignment, a secure fit or adequate strength. Full containment without surface crossing can go undetected. Unsampled motion and unlisted parts are unchecked. Use finer steps near contact and inspect the geometry.
+
+To check containment, overlap, cavities and separation in a complete assembly, see [mechanical assemblies](mechanics.md).

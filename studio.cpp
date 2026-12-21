@@ -1,0 +1,248 @@
+// CPU orthographic studio: depth-tested triangles, soft shadows and local occlusion.
+#include <cmath>
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+#include <array>
+#include <thread>
+using namespace std;
+namespace {
+constexpr float tau=6.283185307f;
+struct P {
+    float x,y,z;
+    P operator+(P b)const{return {x+b.x,y+b.y,z+b.z};}
+    P operator-(P b)const{return {x-b.x,y-b.y,z-b.z};}
+    P operator*(P b)const{return {x*b.x,y*b.y,z*b.z};}
+    P operator*(float f)const{return {x*f,y*f,z*f};}
+    float dot(P b)const{return x*b.x+y*b.y+z*b.z;}
+    P cross(P b)const{return {y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x};}
+    P unit()const{return *this*(1.f/sqrtf(max(dot(*this),1e-30f)));}
+    float at(int i)const{return i==0?x:i==1?y:z;}
+};
+struct Color { P albedo,glow;float metal,rough; };
+struct Vertex { P p,n; };
+struct Tri { Vertex a,b,c; };
+static_assert(sizeof(Tri)==72&&sizeof(Color)==32);
+float sat(float x){return clamp(x,0.f,1.f);}
+struct Ray {
+    P p,d,inv;
+    float farClip;
+    Ray(P origin,P dir,float length):p(origin),d(dir),farClip(length){
+        auto r=[](float v){return abs(v)>1.e-12f?1.f/v:1.e12f;};
+        inv={r(d.x),r(d.y),r(d.z)};
+    }
+};
+struct ShadowFace {
+    P a,u,v,center;
+    bool hit(const Ray& ray)const{
+        P w=ray.d.cross(v);
+        float det=u.dot(w);
+        if(abs(det)<1e-16f)return false;
+        P s=ray.p-a;
+        float f=1/det;
+        float b=s.dot(w)*f;
+        if(b<0||b>1)return false;
+        P q=s.cross(u);
+        float c=ray.d.dot(q)*f;
+        if(c<0||b+c>1)return false;
+        float t=v.dot(q)*f;
+        return t>0&&t<ray.farClip;
+    }
+};
+struct Box {
+    P lo{1e20f,1e20f,1e20f},hi{-1e20f,-1e20f,-1e20f};
+    void add(P p){
+        lo={min(lo.x,p.x),min(lo.y,p.y),min(lo.z,p.z)};
+        hi={max(hi.x,p.x),max(hi.y,p.y),max(hi.z,p.z)};
+    }
+    bool hit(const Ray& r)const{
+        P a=(lo-r.p)*r.inv,b=(hi-r.p)*r.inv;
+        float start=max(max(min(a.x,b.x),min(a.y,b.y)),max(0.f,min(a.z,b.z)));
+        float end=min(min(max(a.x,b.x),max(a.y,b.y)),min(r.farClip,max(a.z,b.z)));
+        return start<=end;
+    }
+};
+struct Node {
+    Box box;
+    int l=0,r=0,next=0;
+};
+struct Tree {
+    vector<ShadowFace> items;
+    vector<Node> nodes;
+    void build(int l,int r){
+        int index=int(nodes.size());
+        Node node;Box bounds;
+        for(int i=l;i<r;i++){
+            auto& f=items[i];
+            node.box.add(f.a);node.box.add(f.a+f.u);node.box.add(f.a+f.v);
+            bounds.add(f.center);
+        }
+        nodes.push_back(node);
+        if(r-l<=5){
+            nodes[index].l=l;nodes[index].r=r;
+        }else{
+            P d=bounds.hi-bounds.lo;
+            int k=d.x>d.y?0:1;
+            if(d.z>d.at(k))k=2;
+            int mid=(l+r)/2;
+            nth_element(items.begin()+l,items.begin()+mid,items.begin()+r,[k](auto& a,auto& b){
+                return a.center.at(k)<b.center.at(k);
+            });
+            build(l,mid);build(mid,r);
+        }
+        nodes[index].next=int(nodes.size());
+    }
+    bool hit(const Ray& ray)const{
+        for(int i=0;i<int(nodes.size());){
+            const Node& n=nodes[i];
+            if(!n.box.hit(ray)){i=n.next;continue;}
+            for(int j=n.l;j<n.r;j++)if(items[j].hit(ray))return true;
+            ++i;
+        }
+        return false;
+    }
+};
+struct Pixel {
+    float depth=-1e15f;
+    P point{},normal{},geometric{};
+    int index=-1;
+};
+struct Camera {
+    P center,right,down,eye;
+    float scale;
+    int w,h;
+    P map(P p)const{
+        P s=p-center;
+        return {s.dot(right)*scale+w*.5f,s.dot(down)*scale+h*.5f,s.dot(eye)};
+    }
+    void draw(const Tri& t,int index,vector<Pixel>& pixels)const{
+        P a=map(t.a.p),b=map(t.b.p),c=map(t.c.p),ab=b-a,ac=c-a;
+        float det=ab.x*ac.y-ab.y*ac.x;
+        if(det>=-1e-8f)return;
+        P face=(t.b.p-t.a.p).cross(t.c.p-t.a.p).unit();
+        int l=int(clamp(min({a.x,b.x,c.x}),0.f,float(w)));
+        int r=int(clamp(max({a.x,b.x,c.x})+1,0.f,float(w)));
+        int top=int(clamp(min({a.y,b.y,c.y}),0.f,float(h)));
+        int bot=int(clamp(max({a.y,b.y,c.y})+1,0.f,float(h)));
+        for(int y=top;y<bot;y++)for(int x=l;x<r;x++){
+            float u=((x+.5f-a.x)*ac.y-(y+.5f-a.y)*ac.x)/det;
+            float v=(ab.x*(y+.5f-a.y)-ab.y*(x+.5f-a.x))/det;
+            float s=1-u-v;
+            if(min({u,v,s})<-1e-6f)continue;
+            auto& pixel=pixels[w*y+x];
+            float z=a.z+ab.z*u+ac.z*v;
+            if(z<=pixel.depth)continue;
+            pixel={z,t.a.p*s+t.b.p*u+t.c.p*v,(t.a.n*s+t.b.n*u+t.c.n*v).unit(),face,index};
+        }
+    }
+};
+float rand01(uint32_t& state){
+    state^=state<<13;state^=state>>17;state^=state<<5;
+    return (state>>8)*(1.f/16777216);
+}
+// Reflected studio panels give polished curved edges a readable contour.
+P panels(P reflection,P right,P up,P view,float rough){
+    float x=reflection.dot(right),y=reflection.dot(up),z=reflection.dot(view);
+    float blur=.008f+rough*rough*.6f;
+    auto band=[blur](float d,float halfWidth){
+        float t=sat(.5f+(halfWidth-abs(d))/(2*blur));
+        return t*t*(3-2*t);
+    };
+    float front=band(z-.55f,.54f);
+    float left=band(x+.69f,.13f)*band(y-.16f,.87f)*front;
+    float center=band(x+.28f,.028f)*band(y,.81f)*front;
+    float side=band(x-.82f,.068f)*band(y-.12f,.74f)*front;
+    float sky=band(y-.73f,.21f);
+    float edge=band(z+.44f,.13f)*band(y-.2f,.79f);
+    float fill=.13f+.20f*sat(y+.5f)+.25f*band(y+.7f,.18f);
+    return P{1.f,1.f,1.f}*fill+P{1.f,.98f,.92f}*(2.9f*left+1.05f*center)+
+           P{.80f,.90f,1.f}*(2.3f*side+.95f*sky+1.3f*edge);
+}
+P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int rays,
+        unsigned seed,float radius,bool floor,P background){
+    P n=p.normal,v=cam.eye;
+    P right=cam.right,up=cam.down*(-1.f);
+    P key=(v*.86f+right*(-1.3f)+P{0,0,2.5f}+up*.35f).unit();
+    P cross=(abs(n.z)<.9f?P{0,0,1}:P{1,0,0}).cross(n).unit(),other=n.cross(cross);
+    P offset=p.point+p.geometric*(radius*1.e-4f);
+    int blocked=0,dark=0;
+    float ndl=sat(n.dot(key));
+    if(rays){
+        seed=(seed^61u)^(seed>>16);seed*=9u;seed^=seed>>4;seed*=0x27d4eb2du;seed^=seed>>15;
+        float phase=rand01(seed)*tau;
+        float shift=rand01(seed);
+        for(int i=0;i<rays;i++){
+            float t=(i+shift)/rays,theta=phase+i*2.39996323f;
+            float x=sqrtf(t)*cosf(theta),y=sqrtf(t)*sinf(theta);
+            P l=cross*x+other*y+n*sqrtf(1-t);
+            if(l.dot(p.geometric)>0&&tree.hit(Ray(offset,l,radius)))blocked++;
+            if(ndl>0||floor){
+                P s=(key+(up*x+right*y)*.26f).unit();
+                if(tree.hit(Ray(offset,s,radius*24)))dark++;
+            }
+        }
+    }
+    float ao=1.f-float(blocked)/max(1,rays),sun=1.f-float(dark)/max(1,rays);
+    if(floor){
+        float fade=sat((16.f-abs(p.depth)/radius)*.125f);
+        fade=fade*fade*(3.f-2.f*fade);
+        return background*(1-fade*(.23f*(1-sun)+.52f*(1-ao)));
+    }
+    P diffuse=P{.76f,.84f,1.f}*(.34f+.18f*n.z)+P{1,.94f,.87f}*(1.12f*ndl*(.08f+.92f*sun));
+    P reflect=n*(2*n.dot(v))-v;
+    float shine=1.f-m.rough;
+    float strip=powf(sat(reflect.dot((right*.38f+up*.84f-v*.34f).unit())),8+36*shine);
+    float rim=powf(sat(n.dot((right*.67f+up*.67f-v*.46f).unit())),4.f);
+    float glint=powf(sat(n.dot((key+v).unit())),10+120*shine*shine);
+    float fresnel=powf(1-sat(v.dot(n)),4.f);
+    P spec=P{1,.91f,.8f}*(glint*sun*(.13f+.44f*shine))+
+           P{.76f,.84f,1.f}*((strip*.7f+rim*.45f)*shine+fresnel*.11f);
+    float strength=.64f+.6f*m.metal;
+    float metal=sat(m.metal),gloss=sat(1.f-m.rough);
+    P white{1,1,1};
+    P response=m.albedo*(metal*.96f)+white*(.04f+.12f*fresnel);
+    P reflection=panels(reflect,right,up,v,m.rough)*response;
+    float polished=gloss*gloss*metal;
+    return (m.albedo*diffuse*(1.f-.72f*polished)+spec*strength+
+            reflection*(.035f+1.34f*polished))*(.13f+.87f*ao)+m.glow;
+}
+}
+extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,int count,
+    const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output){
+    try{
+        Camera cam{params[0],params[1],params[2],params[3],scale,w,h};
+        vector<Pixel> pixels(size_t(w)*h);
+        Tree tree;
+        for(int i=0;i<count;i++){
+            const auto& t=tris[i];
+            cam.draw(t,i,pixels);
+            if(rays)tree.items.push_back({t.a.p,t.b.p-t.a.p,t.c.p-t.a.p,(t.a.p+t.b.p+t.c.p)*(1.f/3)});
+        }
+        if(rays)tree.build(0,count);
+        float radius=min(w,h)/scale*.13f;
+        if(threads<1||threads>64)return 1;
+        // Each worker owns disjoint rows and shares the immutable ray tree.
+        auto shadeRows=[&](int start){
+            for(int y=start;y<h;y+=threads)for(int x=0;x<w;x++){
+                int j=y*w+x;
+                const auto& p=pixels[j];
+                P color=params[4];
+                if(p.index>=0){
+                    color=shade(p,mats[p.index],cam,tree,rays,j+1,radius,false,color);
+                }else if(floor&&rays&&cam.eye.z>.01f){
+                    P origin=cam.center+cam.right*((x+.5f-w*.5f)/scale)+cam.down*((y+.5f-h*.5f)/scale);
+                    float depth=-origin.z/cam.eye.z;
+                    if(abs(depth)<radius*16){
+                        Pixel ground{depth,origin+cam.eye*depth,{0,0,1},{0,0,1},0};
+                        color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color);
+                    }
+                }
+                output[j]=color;
+            }
+        };
+        vector<jthread> workers;
+        for(int i=1;i<threads;i++)workers.emplace_back(shadeRows,i);
+        shadeRows(0);
+        return 0;
+    }catch(...){return 1;}
+}

@@ -1,68 +1,71 @@
-**English** · [日本語](docs/ja/README.md)
+**English**　/　[日本語](docs/ja/README.md)
 
 <div align="center">
+  <img src="docs/lamp.png" alt="ForgeMesh inspection lamp with separate head, rotating yoke and base" width="100%">
+</div>
 
 # ForgeMesh
 
-**Shape a part. Measure the silhouette. Check the joint.**
+**A local modeling toolkit for mechanical assemblies.** Give an AI agent a recipe, a reference mask and a set of joint limits. Each build returns geometry you can inspect and measurements you can use to revise the design.
 
-`C++20`　·　`Python`　·　`Windows x64`　·　`glTF 2.0`
+[Build the lamp](#build-the-lamp)　·　[Mechanical modeling](docs/mechanics.md)　·　[Unreal Engine](docs/unreal.md)　·　[All guides](docs/index.md)
 
-[Quick start](#quick-start)　 /　 [Modeling](docs/guide.md)　 /　 [Joint clearance](docs/joints.md)　 /　 [Design](docs/design.md)
+| Model | Measure | Deliver |
+|---|---|---|
+| Loft armor through asymmetric sections. Add turned hubs, bent rails, sockets and flush markings. | Reopen the GLB. Locate cavities, detached mounts and overlaps. Compare silhouettes in calibrated views. | Review the assembly in an offline 3D page. Bake a static GLB or export a hierarchy for Unreal Sequencer. |
 
-<img src="docs/pipeline.png" width="880" alt="JSON and GLB inputs flow through modeling, silhouette measurement and export">
+The C++20 tools generate, edit and render geometry. Python coordinates the build and uses Manifold for solid operations. No Blender installation, hosted model or API key is needed. The toolkit does not infer a complete mesh from a photograph.
 
-</div>
+## Build the lamp
 
-ForgeMesh gives artists and AI agents a local workflow for hard-surface models. Describe cross sections in JSON, edit named parts in a static GLB, and compare the result with calibrated orthographic masks. For an articulated assembly, sample a hinge or slide and find the parts that come too close.
-
-<table>
-<tr>
-<td width="54%"><img src="docs/probe.png" alt="Four rendered views of the bundled probe"></td>
-<td>
-
-### PROBE / 01
-
-Built from the included [model definition](probe.json).
-
-| Metric | Value |
-|---|---:|
-| Parts | 18 |
-| Materials | 4 |
-| Triangles | 4,608 |
-| Height | 66 cm |
-
-Try changing the last ring of the cyan sensor and rebuilding the model.
-
-</td>
-</tr>
-</table>
-
-## Quick start
-
-Open the **x64 Native Tools Command Prompt** for Visual Studio 2022. Set the include path to the directory containing the RapidJSON 1.1 headers under `rapidjson/`. For editing and previews, use Python 3.12 with NumPy and Pillow.
+Use Windows x64, the **x64 Native Tools Command Prompt** for Visual Studio 2022, RapidJSON 1.1 and Python 3.12. Run these commands in the project root. Replace the include path with the folder containing `rapidjson/document.h`.
 
 ```bat
 set "RAPIDJSON_INCLUDE=path\to\include"
 build.cmd
-python -m pip install numpy pillow
-forge.exe probe.json probe.glb
-python preview.py probe.glb
+python -m venv .venv
+call .venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
 ```
 
-Open the generated PNG or import the GLB through the Unreal Engine Content Browser. Generation runs locally without an editor or an AI service.
+For a complete build with both Unreal exports, run the command below and open `workshop/review.html`.
 
-## Tools
+```bat
+python project.py workshop --lamp --axes
+```
 
-| Task | Command |
+### Run individual stages
+
+Generate the [two-axis fixture](lamp.py) in a new directory. The checks include both ends of every path and 23 intermediate samples.
+
+```bat
+python lamp.py demo
+python assemble.py demo/lamp.json demo/assembly --checks demo/checks.json --steps 24 --strict
+python present.py demo/assembly/model.glb demo/review.html --checks demo/checks.json --steps 24 --axes
+```
+
+Open **`demo/review.html`**. Click the orange head, try the positive and negative angle buttons, then isolate the yoke to inspect its pivot hole. Select **Focus** and scrub the motion. The inspector shows the measured gaps in millimeters.
+
+![Four renders of the included lamp, including exploded and tilted views](docs/lamp-views.png)
+
+| Output | What to check |
 |---|---|
-| Validate a loft | `forge.exe probe.json` |
-| List mesh names and bounds | `python mesh.py probe.glb` |
-| Edit named parts | `python mesh.py probe.glb edits.json result.glb` |
-| Measure silhouette errors | `python compare.py result.glb views.json diff.png` |
-| Estimate width and depth | `python fit.py result.glb views.json fitted.glb` |
-| Check an assembly | `python joints.py assembly.glb joints.json` |
+| `demo/lamp.json` and `demo/checks.json` | Editable section geometry, pivots, gap limits and poses |
+| `demo/assembly/model.glb` | Three rigid groups with separate origins |
+| `demo/assembly/report.json` | Shell integrity, attachments and any failed samples |
+| `demo/assembly/pose_Focus.glb` | A static snapshot of the downward tilt |
+| `demo/assembly/preview.png` | A CPU render of the neutral assembly |
 
-**Scope**　Use static triangle meshes. Reference matching requires binary masks and camera calibration. Rigging, animation and automatic reconstruction from photographs are outside the current scope.
+If a required check fails, `assemble.py` prints a JSON failure and leaves the requested output directory absent. Choose a fresh destination for each revision. For contact between samples, run the [additional clearance check](docs/mechanics.md#check-between-poses).
 
-[Documentation](docs/index.md)　·　[Third-party notice](NOTICE.txt)
+## Use the results
+
+- [Build a mechanism](docs/mechanics.md) with parented joints, telescoping links and floor contact.
+- [Match a drawing](docs/guide.md) with an interactive split view, highlight excess geometry and edit a static GLB.
+- [Measure an insertion](docs/joints.md) between selected surfaces.
+- [Import into Unreal](docs/unreal.md) as one static mesh or several movable actors with a Level Sequence.
+- [Review the design and tests](docs/design.md) for file limits and assumptions.
+
+Keep your inputs and generated inspection pages private when the source design is private. Each page embeds its geometry.
+
+[Documentation](docs/index.md)　·　[Dependency notice](NOTICE.txt)

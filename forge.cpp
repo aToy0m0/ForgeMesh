@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <filesystem>
 #include <iostream>
 #include <map>
 #include <set>
@@ -71,6 +72,8 @@ struct Bounds {
     }
 };
 struct Mesh {
+    struct Component {string label;unsigned start,count;};
+    vector<Component> solids;
     vector<V> pos,norm;
     vector<uint32_t> idx;
     Bounds bounds;
@@ -89,7 +92,7 @@ void rotatePair(float& x,float& y,float deg){
 }
 // Right-handed centimeter coordinates, Z up. Export meters, Y up.
 Bounds loft(const J& p,Mesh& m,size_t& budget){
-    keys(p,{"id","material","at","rotate","segments","power","rings"});
+    keys(p,{"id","material","at","rotate","segments","power","rings","group"});
     V at=vec(field(p,"at")),rot=p.HasMember("rotate")?vec(p["rotate"]):V{};
     auto transform=[&](V v){
         rotatePair(v.y,v.z,rot.x);rotatePair(v.z,v.x,rot.y);rotatePair(v.x,v.y,rot.z);
@@ -143,6 +146,7 @@ Bounds loft(const J& p,Mesh& m,size_t& budget){
     }
     return box;
 }
+#include "sections.h"
 struct Glb {
     Doc d;
     Doc::AllocatorType& a=d.GetAllocator();
@@ -163,16 +167,46 @@ struct Glb {
         d["accessors"].PushBack(acc,a);
         return id;
     }
-    void add(Mesh& m,const J& mat){
+    void add(Mesh& m,unsigned material,unsigned meshId){
         for(auto& n:m.norm)n=n.unit();
         J attr(rapidjson::kObjectType),prim(rapidjson::kObjectType);
         attr.AddMember("POSITION",append(m.pos,&m.bounds),a);
         attr.AddMember("NORMAL",append(m.norm),a);
-        prim.AddMember("attributes",attr,a).AddMember("indices",append(m.idx),a).AddMember("material",d["materials"].Size(),a);
-        d["meshes"][0]["primitives"].PushBack(prim,a);
-        d["materials"].PushBack(J(mat,a),a);
+        prim.AddMember("attributes",attr,a).AddMember("indices",append(m.idx),a).AddMember("material",material,a);
+        if(!m.solids.empty()){
+            J extras(rapidjson::kObjectType),parts(rapidjson::kArrayType);
+            for(auto& c:m.solids){
+                J row(rapidjson::kArrayType);
+                row.PushBack(J(c.label.c_str(),a),a).PushBack(c.start,a).PushBack(c.count,a);
+                parts.PushBack(row,a);
+            }
+            extras.AddMember("solids",parts,a);
+            prim.AddMember("extras",extras,a);
+        }
+        d["meshes"][meshId]["primitives"].PushBack(prim,a);
     }
-    void save(const char* path){
+    void node(const string& name,int parent,V translation){
+        auto& nodes=d["nodes"];
+        unsigned index=nodes.Size();
+        J n(rapidjson::kObjectType);
+        n.AddMember("name",J(name.c_str(),a),a).AddMember("translation",triple(translation,a),a);
+        nodes.PushBack(n,a);
+        if(parent<0)d["scenes"][0]["nodes"].PushBack(index,a);
+        else{
+            J& p=nodes[unsigned(parent)];
+            if(!p.HasMember("children"))p.AddMember("children",J(rapidjson::kArrayType),a);
+            p["children"].PushBack(index,a);
+        }
+    }
+    unsigned newMesh(unsigned nodeIndex,const string& name){
+        J m(rapidjson::kObjectType);
+        m.AddMember("name",J(name.c_str(),a),a).AddMember("primitives",J(rapidjson::kArrayType),a);
+        unsigned index=d["meshes"].Size();
+        d["meshes"].PushBack(m,a);
+        d["nodes"][nodeIndex].AddMember("mesh",index,a);
+        return index;
+    }
+    void save(const filesystem::path& path){
         static_assert(sizeof(V)==12);
         d["buffers"][0].AddMember("byteLength",unsigned(bin.size()),a);
         string json=dump(d);
@@ -186,27 +220,59 @@ struct Glb {
         out.close();
     }
 };
-int main(int argc,char** argv){
+int wmain(int argc,wchar_t** argv){
     Doc result(rapidjson::kObjectType);
     auto& a=result.GetAllocator();
     string current;
     try{
         require(argc==2||argc==3,"usage: forge input.json [output.glb]");
-        ifstream in(argv[1],ios::binary|ios::ate);
-        require(in.good()&&in.tellg()<=8000000,"cannot open input or exceeds 8 MB");
+        ifstream in(filesystem::path(argv[1]),ios::binary|ios::ate);
+        require(in.good()&&in.tellg()<=64000000,"cannot open input or exceeds 64 MB");
         in.seekg(0);
         string src((istreambuf_iterator<char>(in)),{});Doc j;
         require(src.find('\0')==string::npos,"NUL in input");
         j.Parse<rapidjson::kParseValidateEncodingFlag>(src.c_str());
         require(!j.HasParseError(),"invalid JSON at byte "+to_string(j.GetErrorOffset()));
-        keys(j,{"materials","parts"});
+        keys(j,{"materials","parts","groups"});
         auto& mats=field(j,"materials");auto& parts=field(j,"parts");
         require(mats.IsArray()&&parts.IsArray()&&!parts.Empty(),"expected materials and nonempty parts arrays");
-        map<string,Mesh> meshes;
+        Glb glb;
+        map<string,unsigned> groups;
+        vector<V> origins;
+        vector<string> names;
+        if(j.HasMember("groups")){
+            auto& g=j["groups"];
+            require(g.IsArray()&&!g.Empty(),"expected ordered groups");
+            glb.d["nodes"].Clear();glb.d["meshes"].Clear();glb.d["scenes"][0]["nodes"].Clear();
+            for(auto& item:g.GetArray()){
+                keys(item,{"name","pivot","parent"});
+                current=nameOf(field(item,"name"));
+                int parent=-1;
+                if(item.HasMember("parent")){
+                    string key=nameOf(item["parent"]);
+                    require(groups.count(key),"declare parent first");
+                    parent=int(groups.at(key));
+                }
+                require(groups.emplace(current,unsigned(origins.size())).second,"duplicate group");
+                V pivot=vec(field(item,"pivot"));
+                V origin=V{pivot.x,pivot.z,-pivot.y}*.01f;
+                glb.node(current,parent,parent<0?origin:origin-origins[parent]);
+                origins.push_back(origin);names.push_back(current);
+            }
+        }else{
+            origins.push_back({});names.push_back("Model");
+        }
+        vector<map<string,Mesh>> meshes(origins.size());
+        set<string> materials;
         for(auto& mat:mats.GetArray()){
-            keys(mat,{"name","pbrMetallicRoughness"});
+            keys(mat,{"name","pbrMetallicRoughness","emissiveFactor","doubleSided"});
             current=nameOf(field(mat,"name"));
-            require(meshes.try_emplace(current).second,"duplicate material");
+            require(materials.insert(current).second,"duplicate material");
+            if(mat.HasMember("emissiveFactor")){
+                vec(mat["emissiveFactor"]);
+                for(auto& c:mat["emissiveFactor"].GetArray())num(c,0,1);
+            }
+            if(mat.HasMember("doubleSided"))require(mat["doubleSided"].IsBool(),"invalid doubleSided");
             auto& p=field(mat,"pbrMetallicRoughness");
             keys(p,{"baseColorFactor","metallicFactor","roughnessFactor"});
             auto& color=field(p,"baseColorFactor");
@@ -223,24 +289,47 @@ int main(int argc,char** argv){
             current=nameOf(field(p,"id"));
             require(ids.insert(current).second,"duplicate id");
             string mat=nameOf(field(p,"material"));
-            require(meshes.count(mat),"unknown material "+mat);
-            Mesh& mesh=meshes.at(mat);
+            require(materials.count(mat),"unknown material "+mat);
+            unsigned group=0;
+            if(!groups.empty()||p.HasMember("group")){
+                string key=nameOf(field(p,"group"));
+                require(groups.count(key),"unknown group "+key);
+                group=groups.at(key);
+            }
+            Mesh& mesh=meshes[group][mat];
             auto before=mesh.idx.size();
-            Bounds b=loft(p,mesh,budget);
+            Bounds b=p.HasMember("sections")?sections::build(p,mesh,budget):loft(p,mesh,budget);
             unsigned t=unsigned((mesh.idx.size()-before)/3);tris+=t;
+            if(!groups.empty())mesh.solids.push_back({current,unsigned(before/3),t});
             J s(rapidjson::kObjectType);
             s.AddMember("id",J(current.c_str(),a),a).AddMember("triangles",t,a);
+            if(!groups.empty())s.AddMember("first_triangle",unsigned(before/3),a);
             s.AddMember("size_cm",triple({100*(b.high.x-b.low.x),100*(b.high.z-b.low.z),100*(b.high.y-b.low.y)},a),a);
             stats.PushBack(s,a);
         }
-        current="export";Glb glb;
+        current="export";
+        map<string,unsigned> indices;
         for(auto& mat:mats.GetArray()){
-            auto& mesh=meshes.at(nameOf(mat["name"]));
-            if(!mesh.idx.empty())glb.add(mesh,mat);
+            string name=nameOf(mat["name"]);
+            if(groups.empty()&&!meshes[0].count(name))continue;
+            indices[name]=glb.d["materials"].Size();
+            glb.d["materials"].PushBack(J(mat,glb.a),glb.a);
+        }
+        for(unsigned i=0;i<meshes.size();i++){
+            if(meshes[i].empty())continue;
+            unsigned meshId=groups.empty()?0:glb.newMesh(i,names[i]);
+            for(auto& [name,mesh]:meshes[i]){
+                mesh.bounds={};
+                for(auto& point:mesh.pos){
+                    point=point-origins[i];
+                    mesh.bounds.add(point);
+                }
+                glb.add(mesh,indices.at(name),meshId);
+            }
         }
         if(argc==3){
-            string out=argv[2];
-            require(out.ends_with(".glb")&&!string(argv[1]).ends_with(".glb"),"expected .json input and .glb output");
+            wstring out=argv[2];
+            require(out.ends_with(L".glb")&&!wstring(argv[1]).ends_with(L".glb"),"expected .json input and .glb output");
             glb.save(argv[2]);
         }
         result.AddMember("ok",true,a).AddMember("triangles",tris,a).AddMember("parts",stats,a);

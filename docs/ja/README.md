@@ -1,69 +1,71 @@
-[English](../../README.md) · **日本語**
+[English](../../README.md)　/　**日本語**
 
 <div align="center">
+  <img src="../lamp.png" alt="ForgeMesh で作った作業灯と、灯体・回転台・基台の分解表示" width="100%">
+</div>
 
 # ForgeMesh
 
-**形をつくる。輪郭で測る。部品を直す。**
+**機械の組み付けを検査しながら造形できる、ローカルのモデリングツールです。** AIエージェントが編集する形状、原画との比較に使うマスク、関節の制約をファイルで管理できます。生成ごとに検査結果を受け取り、どの部品を直すか判断できます。
 
-`C++20`　·　`Python`　·　`Windows x64`　·　`glTF 2.0`
+[作業灯を作る](#作業灯を作る)　·　[機械の造形](mechanics.md)　·　[Unreal Engine](unreal.md)　·　[資料一覧](index.md)
 
-[はじめる](#quick-start)　 /　 [操作ガイド](guide.md)　 /　 [設計と検証](design.md)
+| 造形 | 測定 | 出力 |
+|---|---|---|
+| 非対称の断面をつないだ装甲に、回転体、曲げ管、軸穴、段差のない塗装を追加します。 | 保存した GLB から空洞、取り付け部の離れ、干渉を検出します。原画とも複数の方向から比較できます。 | オフラインの3D画面で確認し、UE向けの単一メッシュや可動部品とシーケンスに書き出せます。 |
 
-<img src="../pipeline.png" width="880" alt="入力、造形、輪郭の測定、出力の流れ">
+C++20 で形状を生成・加工し、画像を描画します。Python が工程をつなぎ、立体の演算には Manifold を使います。Blender、クラウド上のAI、APIキーは不要です。写真一枚からの全自動復元には対応していません。
 
-</div>
+## 作業灯を作る
 
-ForgeMesh は、AIエージェントと人が JSON を介してメカの形状を調整するローカルツールです。断面から装甲を起こし、既存の静的 GLB を部品名で編集できます。正投影の原画から作ったマスクがあれば、形がはみ出す場所と足りない場所を色分けし、次に調整する部品を絞れます。
-
-<table>
-<tr>
-<td width="54%"><img src="../probe.png" alt="付属サンプルを再読込した斜め、正面、側面、上面の4方向プレビュー"></td>
-<td>
-
-### PROBE / 01
-
-付属の [設計データ](../../probe.json) から生成した静的モデル。
-
-| 指標 | 値 |
-|---|---:|
-| 部品数 | 18 |
-| 材質 | 4 |
-| 三角形 | 4,608 |
-| 高さ | 66 cm |
-
-青いセンサーの形を変えるには、`sensor` の `rings` を変更して再生成します。
-
-</td>
-</tr>
-</table>
-
-## Quick start
-
-Visual Studio の **x64 Native Tools Command Prompt** で、RapidJSON 1.1 のヘッダーを指定します。プレビューと既存モデルの編集には Python 3.12、NumPy、Pillow を使います。
+Windows x64、Visual Studio 2022 の **x64 Native Tools コマンドプロンプト**、RapidJSON 1.1、Python 3.12 を使います。プロジェクト直下で実行し、インクルードパスは `rapidjson/document.h` が入ったフォルダーに置き換えます。
 
 ```bat
 set "RAPIDJSON_INCLUDE=path\to\include"
 build.cmd
-python -m pip install numpy pillow
-forge.exe probe.json probe.glb
-python preview.py probe.glb
+python -m venv .venv
+call .venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
 ```
 
-生成した `probe.glb` を Unreal Engine のコンテンツブラウザへインポートできます。生成にエディタの起動や AI サービスの認証は不要です。
+1回で組み立て、検査、3D表示、UE向けの固定・可動両形式の出力まで試すには、次のコマンドで作った `workshop/review.html` を開きます。
 
-## Tools
+```bat
+python project.py workshop --lamp --axes --language ja
+```
 
-| 目的 | コマンド |
+### 工程を個別に実行する
+
+[2軸の作業灯](../../lamp.py) を新しいフォルダーに生成します。各動作は両端と途中の23点で検査します。
+
+```bat
+python lamp.py demo
+python assemble.py demo/lamp.json demo/assembly --checks demo/checks.json --steps 24 --strict
+python present.py demo/assembly/model.glb demo/review.html --checks demo/checks.json --steps 24 --axes --language ja
+```
+
+**`demo/review.html`** を開いて、オレンジの灯体をクリックします。正負の角度ボタンで首振りを試し、次に回転台を単独表示して軸穴を確認します。**Focus** を選んでスライダーを動かすと、下に傾けたときのすき間を mm で確認できます。
+
+![作業灯の組み立て、分解、首振り、背面](../lamp-views.png)
+
+| 出力 | 確認する内容 |
 |---|---|
-| 断面定義を検査 | `forge.exe probe.json` |
-| 部品名と範囲を取得 | `python mesh.py probe.glb` |
-| 名前を指定して変形 | `python mesh.py probe.glb edits.json result.glb` |
-| 原画と比較 | `python compare.py result.glb views.json diff.png` |
-| 幅と奥行きを推定 | `python fit.py result.glb views.json fitted.glb` |
+| `demo/lamp.json` と `demo/checks.json` | 編集対象の断面、支点、すき間の制約、姿勢 |
+| `demo/assembly/model.glb` | それぞれ原点を持つ3つの剛体 |
+| `demo/assembly/report.json` | 面のつながり、取り付け部、動作の検査結果 |
+| `demo/assembly/pose_Focus.glb` | 下に向けた状態の静的メッシュ |
+| `demo/assembly/preview.png` | 基準姿勢のCPU描画 |
 
-[取付部と可動域の検査](joints.md) では、ヒンジとスライドの指定姿勢で表面間の隙間を測れます。
+必須検査に失敗すると `assemble.py` は原因をJSONで返し、指定した出力フォルダーを残しません。再試行は別の出力先にします。測定点の間だけで起こる接触は、別途 [部品間の追加検査](mechanics.md#姿勢と姿勢の間を確認する) で調べられます。
 
-**対応範囲**　静的な三角形メッシュが対象です。輪郭評価にはカメラの向き、縮尺、基準点、二値マスクを指定します。リグ、アニメーション、写真からの自動復元には対応していません。
+## 目的別のガイド
 
-[ドキュメント一覧](index.md)　·　[依存ライブラリの表示](../../NOTICE.txt)
+- [機械の造形](mechanics.md)で関節、伸縮リンク、足裏の接地を設定します。
+- [原画との照合](guide.md)で原画と投影図をドラッグして比較し、はみ出した部品を特定します。
+- [組み付けの検査](joints.md)で差し込み経路と面の距離を調べます。
+- [UE連携](unreal.md)で静的メッシュや可動アクター、レベルシーケンスを作ります。
+- [設計とテスト](design.md)で制限や確認項目を調べます。
+
+確認用HTMLには形状が埋め込まれます。非公開の設計は入力資料と生成物の両方を公開先の外で管理してください。
+
+[資料一覧](index.md)　·　[依存ライブラリの表示](../../NOTICE.txt)

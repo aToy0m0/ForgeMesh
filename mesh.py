@@ -34,13 +34,27 @@ def array(doc, data, index):
     view = doc["bufferViews"][acc["bufferView"]]
     check("sparse" not in acc and view.get("buffer", 0) == 0, "unsupported accessor")
     dtype = np.dtype({5126:"<f4", 5125:"<u4", 5123:"<u2", 5121:"u1"}[acc["componentType"]])
-    channels = {"VEC3":3, "SCALAR":1}[acc["type"]]
+    channels = {"VEC2":2, "VEC3":3, "VEC4":4, "SCALAR":1}[acc["type"]]
     step = channels*dtype.itemsize
     start = acc.get("byteOffset", 0)
     count = acc["count"]
     check(view.get("byteStride", step) == step and count > 0 and
           0 <= start <= view["byteLength"]-count*step, "expected packed data")
     return np.frombuffer(data, dtype, count*channels, view.get("byteOffset",0)+start).reshape(count,channels)
+
+
+def append_array(doc,binary,values,positions=False):
+    v=np.ascontiguousarray(values)
+    is_indices=v.ndim==1
+    acc=dict(bufferView=len(doc["bufferViews"]),componentType=5125 if is_indices else 5126,
+             count=len(v),type="SCALAR" if is_indices else {2:"VEC2",3:"VEC3",4:"VEC4"}[v.shape[1]])
+    if positions:
+        acc.update(min=v.min(0).tolist(),max=v.max(0).tolist())
+    doc["accessors"].append(acc)
+    doc["bufferViews"].append(dict(buffer=0,byteLength=v.nbytes,byteOffset=len(binary),
+                                   target=34963 if is_indices else 34962))
+    binary.extend(v.tobytes())
+    return len(doc["accessors"])-1
 
 
 def save(path, doc, data):
