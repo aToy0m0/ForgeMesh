@@ -57,11 +57,15 @@ def inner_shells(t):
 
 
 def check_attachments(bodies,links):
-    """Check selected mates against a maximum allowed gap, inclusive in mm."""
+    """Check a maximum gap or an inclusive [minimum, maximum] band in mm."""
     result=[]
-    for a,b,limit in links:
+    for link in links:
+        check(len(link) in (3,4),"expected a pair and one or two gap limits")
+        a,b=link[:2]
+        minimum=link[2] if len(link)==4 else 0
+        limit=link[-1]
         check(a in bodies and b in bodies and a!=b,"invalid attachment")
-        check(np.isfinite(limit) and limit>=0,"invalid gap limit")
+        check(np.isfinite([minimum,limit]).all() and 0<=minimum<=limit,"invalid gap limit")
         # Start at the requested tolerance or the AABB lower bound. Expand
         # only when the kernel returns the search cap instead of a distance.
         box=np.array([bodies[k].bounding_box() for k in (a,b)])
@@ -74,7 +78,10 @@ def check_attachments(bodies,links):
                 break
             radius=min(radius*4,upper)
         gap=value*1000
-        result.append(dict(pair=[a,b],gap_mm=round(gap,6),limit_mm=limit,within=gap<=limit))
+        row=dict(pair=[a,b],gap_mm=round(gap,6),limit_mm=limit,within=minimum<=gap<=limit)
+        if len(link)==4:
+            row["minimum_mm"]=minimum
+        result.append(row)
     return result
 
 
@@ -83,6 +90,7 @@ def inspect_pose(bodies,tolerance_mm=1,ignore_static=None):
     check(tolerance_mm>0,"positive proximity threshold required")
     bounds={k:v.bounding_box() for k,v in bodies.items()}
     pairs=[]
+    regions=[]
     near=[]
     for a,b in itertools.combinations(bodies,2):
         if ignore_static is not None and a in ignore_static and b in ignore_static:
@@ -96,11 +104,16 @@ def inspect_pose(bodies,tolerance_mm=1,ignore_static=None):
             volume=overlap.volume()*1e9
             if volume>1.e-3:
                 pairs.append([a,b,round(volume,6)])
+                bounds_m=np.array(overlap.bounding_box()).reshape(2,3)
+                # Return author-space bounds so an editor can zoom to the interference.
+                cm=bounds_m[:,[0,2,1]]*[100,-100,100]
+                regions.append(dict(pair=[a,b],min_cm=cm.min(0).round(6).tolist(),
+                                    max_cm=cm.max(0).round(6).tolist()))
                 continue
         d=p.min_gap(q,tolerance_mm/1000)*1000
         if d<tolerance_mm:
             near.append([a,b,round(d,6)])
-    return dict(overlaps_mm3=pairs,near_mm=near)
+    return dict(overlaps_mm3=pairs,overlap_bounds=regions,near_mm=near)
 
 
 def fraction(operations,t):
@@ -294,30 +307,52 @@ class Rig:
         _,moved,static=self.pose(operations)
         return inspect_pose(moved,tolerance_mm,static)
 
+    def check_step(self,operations,t,links=(),tolerance_mm=1):
+        travel={}
+        (doc,_),bodies,_=self.pose(fraction(operations,t),travel)
+        contacts=check_attachments(bodies,links)
+        row=dict(fraction=t,travel_cm=travel,detached=[p for p in contacts if not p["within"]],
+                 **inspect_pose(bodies,tolerance_mm))
+        if contacts:
+            row["gaps_mm"]=[p["gap_mm"] for p in contacts]
+        if self.ground is not None:
+            root=doc["scenes"][0]["nodes"][0]
+            row["root_lift_cm"]=round(
+                (doc["nodes"][root]["translation"][1]-self.origins[self.root][1])*100,6)
+        return row
+
     def sweep(self,operations,steps,links=(),tolerance_mm=1):
         """Test both endpoints and intermediate steps, not a continuous proof."""
         check(isinstance(steps,int) and steps>0,"positive step count required")
-        results=[]
-        for k in range(steps+1):
-            op=fraction(operations,k/steps)
-            travel={}
-            (doc,_),bodies,_=self.pose(op,travel)
-            contact=inspect_pose(bodies,tolerance_mm)
-            contacts=check_attachments(bodies,links)
-            results.append(dict(step=k,fraction=k/steps,travel_cm=travel,
-                                detached=[p for p in contacts if not p["within"]],**contact))
-            if self.ground is not None:
-                root=doc["scenes"][0]["nodes"][0]
-                results[-1]["root_lift_cm"]=round(
-                    (doc["nodes"][root]["translation"][1]-self.origins[self.root][1])*100,6)
-        return results
+        return [dict(step=k,**self.check_step(operations,k/steps,links,tolerance_mm))
+                for k in range(steps+1)]
+
+    def refine_failure(self,operations,samples,links=(),rounds=10):
+        """Narrow the first sampled pass-to-fail interval. No monotonicity assumed elsewhere."""
+        def failed(row):
+            return row["overlaps_mm3"] or row["detached"]
+        for i,bad in enumerate(samples):
+            if not failed(bad):
+                continue
+            if i==0:
+                return dict(last_pass=None,failed=bad)
+            lo=samples[i-1]["fraction"]
+            for _ in range(rounds):
+                t=(lo+bad["fraction"])/2
+                mid=self.check_step(operations,t,links)
+                if failed(mid):
+                    bad=mid
+                else:
+                    lo=t
+            return dict(last_pass=lo,failed=bad)
+        return None
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("source")
     parser.add_argument("--poses")
-    parser.add_argument("--links",help="JSON array of [group, group, maximum gap in mm]")
+    parser.add_argument("--links",help="JSON list of pairs with maximum or minimum and maximum gap in mm")
     parser.add_argument("--limits",help="JSON object of local hinges and linear slides")
     parser.add_argument("--struts",help="JSON array of driven sleeve and rod endpoints")
     parser.add_argument("--ground",nargs="+",help="keep the lowest named support at its bind height")

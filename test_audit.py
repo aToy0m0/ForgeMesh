@@ -32,4 +32,11 @@ with TemporaryDirectory() as tmp:
     _,moved,_=r.pose({"bushing":dict(move=[3,0,0])})
     gap=check_attachments(moved,[["case","bushing",10.5]])[0]
     assert not gap["within"] and np.isclose(gap["gap_mm"],40)
+    assert check_attachments(moved,[["case","bushing",37,42]])[0]["within"]
+    assert not check_attachments(moved,[["case","bushing",41,42]])[0]["within"]
+    try:
+        check_attachments(moved,[["case","bushing",42,41]])
+        raise AssertionError("accepted reversed gap limits")
+    except ValueError:
+        pass
 print("PASS")

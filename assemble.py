@@ -50,6 +50,7 @@ def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
             poses[name]=dict(samples=len(samples),violations=bad)
             if bad:
                 failures.append("pose_"+name)
+                poses[name]["transition"]=rig.refine_failure(ops,samples,links)
             else:
                 pair,_,_=rig.pose(ops)
                 save(out/("pose_"+name+".glb"),*pair)
