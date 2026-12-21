@@ -43,6 +43,20 @@ def array(doc, data, index):
     return np.frombuffer(data, dtype, count*channels, view.get("byteOffset",0)+start).reshape(count,channels)
 
 
+def append_array(doc,binary,values,positions=False):
+    v=np.ascontiguousarray(values)
+    is_indices=v.ndim==1
+    acc=dict(bufferView=len(doc["bufferViews"]),componentType=5125 if is_indices else 5126,
+             count=len(v),type="SCALAR" if is_indices else "VEC3")
+    if positions:
+        acc.update(min=v.min(0).tolist(),max=v.max(0).tolist())
+    doc["accessors"].append(acc)
+    doc["bufferViews"].append(dict(buffer=0,byteLength=v.nbytes,byteOffset=len(binary),
+                                   target=34963 if is_indices else 34962))
+    binary.extend(v.tobytes())
+    return len(doc["accessors"])-1
+
+
 def save(path, doc, data):
     check(Path(path).suffix.lower() == ".glb", "expected .glb output")
     doc["buffers"][0]["byteLength"] = len(data)

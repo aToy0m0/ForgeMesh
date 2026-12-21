@@ -40,3 +40,5 @@
 !/test_studio.py
 !/assemble.py
 !/test_assemble.py
+!/bake.py
+!/test_bake.py

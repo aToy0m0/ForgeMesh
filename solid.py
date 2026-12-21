@@ -4,7 +4,7 @@ import json
 import argparse
 import numpy as np
 from manifold3d import Manifold,Mesh64,OpType,Error
-from mesh import load, save, check, array
+from mesh import load, save, check, append_array
 from inspect_mesh import solids
 
 
@@ -108,18 +108,6 @@ class Solids:
         doc["bufferViews"]=[]
         binary=bytearray()
         metrics={}
-        def append(values,positions=False):
-            v=np.ascontiguousarray(values)
-            is_indices=v.ndim==1
-            acc=dict(bufferView=len(doc["bufferViews"]),componentType=5125 if is_indices else 5126,
-                     count=len(v),type="SCALAR" if is_indices else "VEC3")
-            if positions:
-                acc.update(min=v.min(0).tolist(),max=v.max(0).tolist())
-            doc["accessors"].append(acc)
-            doc["bufferViews"].append(dict(buffer=0,byteLength=v.nbytes,byteOffset=len(binary),
-                                           target=34963 if is_indices else 34962))
-            binary.extend(v.tobytes())
-            return len(doc["accessors"])-1
         for node in doc["nodes"]:
             if "mesh" not in node:
                 continue
@@ -143,8 +131,8 @@ class Solids:
             mesh["primitives"]=[]
             for material,chunks in sorted(groups.items()):
                 unique,index=np.unique(np.vstack(chunks).ravel(),return_inverse=True)
-                attrs=dict(POSITION=append(pos[unique],True),NORMAL=append(normals[unique]))
-                mesh["primitives"].append(dict(attributes=attrs,indices=append(index.astype("<u4")),
+                attrs=dict(POSITION=append_array(doc,binary,pos[unique],True),NORMAL=append_array(doc,binary,normals[unique]))
+                mesh["primitives"].append(dict(attributes=attrs,indices=append_array(doc,binary,index.astype("<u4")),
                                                material=int(material)))
             sources=self.inputs[name]+self.inserts[name]+self.cuts[name]
             hidden=[self.labels[b.original_id()] for b in sources if b.original_id() not in visible]
