@@ -48,7 +48,25 @@ def frames(rig,ops,steps,links):
     return samples
 
 
-def present(source,destination,checks=None,steps=16,language="en",title=None):
+def axis_trials(checks,axes):
+    limits=checks.get("limits",{})
+    for name in axes:
+        check(name in limits,"missing limit for "+name)
+        item=limits[name]
+        axis=np.array(item["axis"],float)
+        for bound in item["range"]:
+            if not bound:
+                continue
+            if item["type"]=="hinge":
+                op=dict(axis=item["axis"],angle=bound)
+                unit="°"
+            else:
+                op=dict(move=(axis*bound/np.linalg.norm(axis)).tolist())
+                unit=" cm"
+            yield f"{name}  {bound:+g}{unit}",name,{name:op}
+
+
+def present(source,destination,checks=None,steps=16,language="en",title=None,axes=()):
     source,destination=Path(source),Path(destination)
     check(language in ("en","ja") and 1<=steps<=360,"invalid language or intervals")
     check(destination.suffix.lower()==".html" and not destination.exists(),"need a new HTML file")
@@ -59,6 +77,8 @@ def present(source,destination,checks=None,steps=16,language="en",title=None):
     parts,data=packed(rig)
     poses=[dict(name=key,frames=frames(rig,ops,steps,links))
            for key,ops in checks.get("poses",{}).items()]
+    for label,group,ops in axis_trials(checks,axes):
+        poses.append(dict(name=label,joint=group,frames=frames(rig,ops,steps,links)))
     rest=poses[0]["frames"][0] if poses else frames(rig,{},1,links)[0]
     image=io.BytesIO()
     Scene(source).render(size=(800,720),ground=True,aa=1,rays=3).save(image,"PNG")
@@ -66,6 +86,7 @@ def present(source,destination,checks=None,steps=16,language="en",title=None):
     issues.update(n for n,c in rig.parts.items() if c!=1)
     payload=dict(title=title or source.stem,lang=language,triangles=rig.count,
                  nodes=[n["name"] for n in rig.doc["nodes"]],limits=checks.get("limits",{}),
+                 links=links,sleeves=[s["sleeve"] for s in checks.get("struts",[])],
                  parts=parts,binary=data,poses=poses,rest=rest,issues=sorted(issues),
                  preview=base64.b64encode(image.getvalue()).decode("ascii"))
     # Keep all variable text in a non-executable JSON block.
@@ -88,6 +109,8 @@ if __name__=="__main__":
     parser.add_argument("--steps",type=int,default=16)
     parser.add_argument("--language",choices=["en","ja"],default="en")
     parser.add_argument("--title")
+    parser.add_argument("--axes",nargs="*",help="also sample these joints, or all declared limits")
     args=parser.parse_args()
     spec=json.loads(args.checks.read_text(encoding="utf-8-sig")) if args.checks else {}
-    print(json.dumps(present(args.source,args.destination,spec,args.steps,args.language,args.title)))
+    axes=spec.get("limits",{}) if args.axes==[] else args.axes or ()
+    print(json.dumps(present(args.source,args.destination,spec,args.steps,args.language,args.title,axes)))

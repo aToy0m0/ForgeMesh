@@ -18,7 +18,8 @@ const labels = {
   note:["Checks cover the saved geometry and sampled positions. Only listed attachments are tested for separation.","保存した形状と離散姿勢で検査しています。離れすぎの検査は指定した接続部が対象です。"],
   still:["Checked the saved geometry at rest.","基準姿勢の保存形状を検査しています。"],
   offline:["WebGL 2 is unavailable. Showing a still render.","WebGL 2 が利用できないため静止画を表示しています。"],
-  support:["Root offset","接地補正"], conflict:["Overlap","めり込み"], gap:["Gap","離れ"], shape:["Shell","形状"]
+  support:["Root offset","接地補正"], conflict:["Overlap","めり込み"], gap:["Gap","すき間"], shape:["Shell","形状"],
+  mates:["Interface gaps · mm","接続部のすき間 · mm"]
 };
 const cameras = {iso:[39,16],front:[0,0],left:[90,0],back:[180,0],right:[-90,0],top:[0,90]};
 let lang=model.lang, frame=model.rest, pose=0, step=0, solo=false, focus=-1, mode="iso", timer=0;
@@ -72,13 +73,18 @@ function messages(){
   el("status").classList.toggle("bad",bad.size>0);
   el("status").textContent=text(bad.size?"fail":"ok");
   el("details").textContent=lines.join("　")||text(model.poses.length?"note":"still");
-  const gauges=Object.entries(frame.travel_cm).filter(([n],i,arr)=>i%2===0)
-    .map(([n,v])=>n+"   "+v.toFixed(2)+" cm");
+  const gauges=model.sleeves.map(n=>n+"   "+frame.travel_cm[n].toFixed(2)+" cm");
   if(frame.root_lift_cm!==undefined) gauges.push(text("support")+"   "+frame.root_lift_cm.toFixed(2)+" cm");
   el("travel").hidden=!gauges.length;
   el("travel").textContent=gauges.join("\n");
   const limit=model.limits[selected()];
   el("range").textContent=limit?limit.range.join(" … ")+(limit.type==="hinge"?"°":" cm"):"";
+  const gaps=[];
+  model.links.forEach(([a,b],i)=>{
+    if(a===selected()||b===selected()) gaps.push((a===selected()?b:a)+"   "+frame.gaps_mm[i].toFixed(3));
+  });
+  el("gaps").hidden=!gaps.length;
+  el("gaps").textContent=[text("mates"),...gaps].join("\n");
   return bad;
 }
 
@@ -268,6 +274,18 @@ function isolate(state){
   el("solo").setAttribute("aria-pressed",String(state));
   fit();draw();
 }
+function trials(){
+  const box=el("trials");
+  box.replaceChildren();
+  model.poses.forEach((p,i)=>{
+    if(p.joint!==selected())return;
+    const b=document.createElement("button");
+    b.textContent=p.name.slice(p.joint.length);
+    b.onclick=()=>{stop();el("pose").value=pose=i;go(0);el("play").click()};
+    box.append(b);
+  });
+  box.hidden=!box.childElementCount;
+}
 function magnify(k){
   zoom=Math.max(.2,Math.min(20,zoom*k));
   draw();
@@ -310,6 +328,7 @@ function interactions(){
   el("group").onchange=()=>{
     focus=Number(el("group").value);
     el("solo").disabled=focus<0;
+    trials();
     if(solo) isolate(focus>=0); else draw();
   };
   el("plane").onchange=()=>{

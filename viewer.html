@@ -48,7 +48,10 @@ output,#stats,#travel{font-variant-numeric:tabular-nums}
 #status:before{content:"";background:currentColor;width:9px;height:9px;border-radius:50%;flex-shrink:0}
 #status.bad{color:#b63623}
 .note{color:var(--muted);font-size:13px;line-height:1.55;margin:9px 0 0;overflow-wrap:anywhere}
-#travel{white-space:pre-line}
+#travel,#gaps{white-space:pre-line;font-variant-numeric:tabular-nums}
+#gaps{max-height:100px;overflow:auto;padding:7px 9px;background:#edf2f4;border-radius:5px}
+#trials{flex-wrap:wrap}
+#trials button{min-height:28px;font-size:13px;padding:3px 8px}
 #solo{font-size:13px;flex:1}
 #range{font-weight:650;font-size:13px}
 #unsupported{color:#a03518;position:absolute;top:20px;left:20px;right:20px;padding:12px;background:white;border-radius:6px}
@@ -86,6 +89,8 @@ output,#stats,#travel{font-variant-numeric:tabular-nums}
     <label for="group" data-t="group"></label>
     <select id="group"></select>
     <div class="row"><button id="solo" data-t="solo"></button><span id="range"></span></div>
+    <div id="trials" class="row" hidden></div>
+    <div id="gaps" class="note" hidden></div>
     <p class="note" data-t="pin"></p>
   </section>
   <section id="slice">
