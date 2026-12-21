@@ -143,6 +143,7 @@ Bounds loft(const J& p,Mesh& m,size_t& budget){
     }
     return box;
 }
+#include "sections.h"
 struct Glb {
     Doc d;
     Doc::AllocatorType& a=d.GetAllocator();
@@ -193,7 +194,7 @@ int main(int argc,char** argv){
     try{
         require(argc==2||argc==3,"usage: forge input.json [output.glb]");
         ifstream in(argv[1],ios::binary|ios::ate);
-        require(in.good()&&in.tellg()<=8000000,"cannot open input or exceeds 8 MB");
+        require(in.good()&&in.tellg()<=64000000,"cannot open input or exceeds 64 MB");
         in.seekg(0);
         string src((istreambuf_iterator<char>(in)),{});Doc j;
         require(src.find('\0')==string::npos,"NUL in input");
@@ -226,7 +227,7 @@ int main(int argc,char** argv){
             require(meshes.count(mat),"unknown material "+mat);
             Mesh& mesh=meshes.at(mat);
             auto before=mesh.idx.size();
-            Bounds b=loft(p,mesh,budget);
+            Bounds b=p.HasMember("sections")?sections::build(p,mesh,budget):loft(p,mesh,budget);
             unsigned t=unsigned((mesh.idx.size()-before)/3);tris+=t;
             J s(rapidjson::kObjectType);
             s.AddMember("id",J(current.c_str(),a),a).AddMember("triangles",t,a);
