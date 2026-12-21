@@ -28,6 +28,14 @@ call .venv\Scripts\activate.bat
 python -m pip install -r requirements.txt
 ```
 
+For a complete build with both Unreal exports, run the command below and open `workshop/review.html`.
+
+```bat
+python project.py workshop --lamp --axes
+```
+
+### Run individual stages
+
 Generate the [two-axis fixture](lamp.py) in a new directory. The checks include both ends of every path and 23 intermediate samples.
 
 ```bat

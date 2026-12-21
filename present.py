@@ -97,8 +97,11 @@ def present(source,destination,checks=None,steps=16,language="en",title=None,axe
     destination.parent.mkdir(exist_ok=True,parents=True)
     with destination.open("x",encoding="utf-8") as f:
         f.write(page)
+    flagged={p["name"]:[row["step"] for row in p["frames"]
+             if row["overlaps_mm3"] or row["detached"] or row.get("unmounted")] for p in poses}
     return dict(groups=len(rig.bodies),triangles=rig.count,poses=len(poses),
-                frames=sum(len(p["frames"]) for p in poses))
+                frames=sum(len(p["frames"]) for p in poses),
+                flagged_steps={k:v for k,v in flagged.items() if v})
 
 
 if __name__=="__main__":

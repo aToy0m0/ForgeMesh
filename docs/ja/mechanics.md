@@ -91,3 +91,17 @@ python swept.py demo/assembly/model.glb --checks demo/checks.json --mm 0.05 --de
 - `contacts` はしきい値に 0.0001 mm の数値余裕を加えた距離以内で検出した部品の組、動作中の位置（0〜1）、すき間を示します。各組で最初に見つけた例を返すため、接触開始時刻とは限りません。
 - `unresolved` は `--depth` の上限で判定しきれなかった組、最初の保留区間と保留数です。どちらかの配列に項目が残ると終了コードは 1 です。0〜20 の範囲で深さを増やすと、計算時間が大きく伸びる場合があります。
 - この検査は指定した動作曲線に沿う別グループどうしのすき間を扱います。取付距離の上限、伸縮ストローク、床との関係は通常の測定点で別に確認します。任意の関節角の組み合わせや、エンジン側で編集した動作には結果を流用できません。
+
+## AIエージェントから再生成する
+
+```bat
+python project.py workshop --lamp --axes --language ja
+python project.py revision --recipe workshop/recipe.json --checks workshop/checks.json --name Lamp --steps 24 --clearance 0.05 --language ja
+```
+
+1行目でサンプルの編集可能な形状と制約を作ります。README ですでに実行した場合は2行目から始めます。編集後は新しい出力フォルダー名を使ってください。
+
+- 成功時は終了コード 0 と `ok` が真の JSON を返します。`summary.json`、`review.html`、`assembly/model.glb`、`SM_Lamp.glb`、`static-audit.json`、`rig/rig.json` を確認できます。
+- `--clearance` を付けると指定した動作の姿勢間も検査します。`--axes` は可動域の正負の端まで動かす試験を追加し、その測定点で失敗した場合も出力を中止します。接触や失敗の詳細を画面で調べるときは `present.py` を単独で使います。
+- `--views` と必要に応じて `--sheet` を付けると [原画比較](guide.md) の `alignment.html` が加わります。一致率は判断の参考値です。
+- 検査の失敗時は終了コード 1 と JSON の `stage` と `report`、または `error` を確認します。出力は最後にまとめて確定します。最終 GLB は頂点属性や継ぎ目のほか、三角形の高さが 0.001 mm を下回ると停止します。この値は壁厚を表しません。

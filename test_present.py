@@ -23,7 +23,8 @@ with TemporaryDirectory() as tmp:
     target=root/"view.html"
     name="</script><img src=x>"
     checks=dict(poses=dict(test=dict(arm=dict(axis=[0,1,0],angle=180))))
-    assert present(source,target,checks,2,"ja",name)["frames"]==3
+    stats=present(source,target,checks,2,"ja",name)
+    assert stats["frames"]==3 and stats["flagged_steps"]=={"test":[1]}
     html=target.read_text(encoding="utf-8")
     assert name not in html and str(root) not in html and "https://" not in html
     payload=json.loads(html.split('id="payload">')[1].split("</script>")[0])
