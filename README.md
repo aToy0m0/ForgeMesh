@@ -63,6 +63,7 @@ If a required check fails, `assemble.py` prints a JSON failure and leaves the re
 - [Build a mechanism](docs/mechanics.md) with parented joints, telescoping links and floor contact.
 - [Match a drawing](docs/guide.md) with an interactive split view, highlight excess geometry and edit a static GLB.
 - [Measure an insertion](docs/joints.md) between selected surfaces.
+- [Inspect a joint in section](docs/inspection.md) to locate interference, trapped cavities and detached parts.
 - [Import into Unreal](docs/unreal.md) as one static mesh or several movable actors with a Level Sequence.
 - [Review the design and tests](docs/design.md) for file limits and assumptions.
 
