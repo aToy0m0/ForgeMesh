@@ -90,3 +90,7 @@
 !/test_followers.py
 !/clip.py
 !/test_clip.py
+!/finish_editor.py
+!/finish.html
+!/finish.js
+!/test_finish_editor.py
