@@ -23,6 +23,12 @@ with TemporaryDirectory() as tmp:
     pair,models,static=rig.pose({"crank":{"axis":[0,1,0],"angle":90}})
     assert static=={"base"}
     assert ["base","crank"]==inspect_pose(models)["overlaps_mm3"][0][:2]
+    sweep=rig.sweep({"crank":{"axis":[0,1,0],"angle":180}},2,
+                    [["crank","pin",1]])
+    assert [bool(p["overlaps_mm3"]) for p in sweep]==[False,True,False]
+    assert not any(p["detached"] for p in sweep)
+    moved=rig.sweep({"pin":{"move":[0,3,0]}},2,[["crank","pin",16]])
+    assert [bool(p["detached"]) for p in moved]==[False,False,True]
     save(folder/"posed.glb",*pair)
     for i,v,ix in world(*load(folder/"posed.glb")):
         name=rig.doc["nodes"][i]["name"]
