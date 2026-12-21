@@ -29,7 +29,11 @@ mesh = import_static(root / "demo/SM_Lamp.glb", "/Game/LampStatic")
 
 `mesh` is one Static Mesh with sections by material. The importer turns off Nanite and recomputation of normals and tangents. It requests full precision UVs and a high precision tangent basis. Check the LOD 0 triangle count, dimensions and assigned materials. UV0 uses a tiling box projection. Supply separate lightmap UVs if you need unique charts.
 
+For a [finished surface](finishes.md), pass `study/SM_Lamp_Finish.glb` to `import_static` with a fresh destination. Inspect the imported texture samples. Color maps use sRGB. The green and blue channels of the packed map drive roughness and metallic. Packed and normal maps use linear values.
+
 ## Keep the parts movable
+
+To try the [timed swivel](contact.md), pass `study/swing/coated` to `import_rigid` in a fresh destination. Call `make_sequence` with the name `"Swing"` and omit `fps` to use the stored rate. Older rigs without a rate default to 24. Use `rig.show("Swing", 0)` for the first key. `rig.show()` restores the assembly bind pose, which can differ from the start of a clip.
 
 This step is optional. Leave the static mesh out of the level so the two versions do not overlap.
 
