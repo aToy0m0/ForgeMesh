@@ -71,6 +71,8 @@ struct Bounds {
     }
 };
 struct Mesh {
+    struct Component {string label;unsigned start,count;};
+    vector<Component> solids;
     vector<V> pos,norm;
     vector<uint32_t> idx;
     Bounds bounds;
@@ -170,6 +172,16 @@ struct Glb {
         attr.AddMember("POSITION",append(m.pos,&m.bounds),a);
         attr.AddMember("NORMAL",append(m.norm),a);
         prim.AddMember("attributes",attr,a).AddMember("indices",append(m.idx),a).AddMember("material",material,a);
+        if(!m.solids.empty()){
+            J extras(rapidjson::kObjectType),parts(rapidjson::kArrayType);
+            for(auto& c:m.solids){
+                J row(rapidjson::kArrayType);
+                row.PushBack(J(c.label.c_str(),a),a).PushBack(c.start,a).PushBack(c.count,a);
+                parts.PushBack(row,a);
+            }
+            extras.AddMember("solids",parts,a);
+            prim.AddMember("extras",extras,a);
+        }
         d["meshes"][meshId]["primitives"].PushBack(prim,a);
     }
     void node(const string& name,int parent,V translation){
@@ -287,6 +299,7 @@ int main(int argc,char** argv){
             auto before=mesh.idx.size();
             Bounds b=p.HasMember("sections")?sections::build(p,mesh,budget):loft(p,mesh,budget);
             unsigned t=unsigned((mesh.idx.size()-before)/3);tris+=t;
+            if(!groups.empty())mesh.solids.push_back({current,unsigned(before/3),t});
             J s(rapidjson::kObjectType);
             s.AddMember("id",J(current.c_str(),a),a).AddMember("triangles",t,a);
             if(!groups.empty())s.AddMember("first_triangle",unsigned(before/3),a);
