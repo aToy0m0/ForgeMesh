@@ -13,7 +13,7 @@ native.raster.argtypes = [ct.c_int,ct.c_int,ct.c_int,f32,
 native.raster.restype = None
 
 
-def world(doc,data):
+def world(doc,data,attributes=False):
     def walk(i,parent,seen):
         check(i not in seen,"cyclic hierarchy")
         node = doc["nodes"][i]
@@ -32,7 +32,16 @@ def world(doc,data):
                 idx = array(doc,data,p["indices"])
                 check(idx.dtype.kind=="u" and idx.shape[1]==1 and idx.size%3==0
                       and idx.max()<len(v),"invalid indices")
-                yield i,v@m[:3,:3].T+m[:3,3],idx.astype(np.uint32)
+                result=i,v@m[:3,:3].T+m[:3,3],idx.astype(np.uint32)
+                if attributes:
+                    normals=array(doc,data,p["attributes"]["NORMAL"])
+                    check(normals.shape==v.shape,"invalid normal shape")
+                    transformed=normals@np.linalg.inv(m[:3,:3])
+                    length=np.linalg.norm(transformed,axis=1,keepdims=True)
+                    check(np.all(length>0),"invalid normals")
+                    yield (*result,p,transformed/length)
+                else:
+                    yield result
         for child in node.get("children",[]):
             yield from walk(child,m,seen|{i})
     for root in doc["scenes"][doc.get("scene",0)]["nodes"]:
