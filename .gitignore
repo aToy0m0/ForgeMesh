@@ -23,3 +23,5 @@
 !/clearance.cpp
 !/joints.py
 !/test_joints.py
+!/sections.h
+!/test_sections.py
