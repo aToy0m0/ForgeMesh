@@ -83,11 +83,8 @@ def project(parts,view,size):
     return ids,depth
 
 
-def compare(path,config,output):
-    doc,data = load(path)
+def views(doc,data,config):
     parts = list(world(doc,data))
-    results = []
-    tiles = []
     for view in json.loads(Path(config).read_text(encoding="utf-8-sig")):
         target = np.asarray(Image.open(Path(config).parent/view["mask"]).convert("L"))>127
         h,w = target.shape
@@ -102,12 +99,20 @@ def compare(path,config,output):
             clipped=bool(hit[[0,-1]].any() or hit[:,[0,-1]].any()),
             extra_by_node={doc["nodes"][i].get("name",str(i)):int(counts[i])
                            for i in counts.argsort()[::-1][:8] if counts[i]})
-        results.append(report)
         rgb = np.full((h,w,3),[15,22,35],np.uint8)
         rgb[hit]=[154,174,194]
         rgb[extra]=[255,104,66]
         rgb[missing]=[32,222,223]
-        tiles.append(Image.fromarray(rgb))
+        yield view,report,target,ids,Image.fromarray(rgb)
+
+
+def compare(path,config,output):
+    results = []
+    tiles = []
+    for view,report,target,ids,image in views(*load(path),config):
+        results.append(report)
+        tiles.append(image)
+    check(tiles,"expected at least one view")
     canvas = Image.new("RGB",(sum(t.width for t in tiles),max(t.height for t in tiles)),"#0f1623")
     x=0
     for tile in tiles:

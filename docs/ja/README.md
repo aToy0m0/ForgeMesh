@@ -53,7 +53,7 @@ python present.py demo/assembly/model.glb demo/review.html --checks demo/checks.
 ## 目的別のガイド
 
 - [機械の造形](mechanics.md)で関節、伸縮リンク、足裏の接地を設定します。
-- [原画との照合](guide.md)でマスクと形状を比較し、既存の静的GLBを編集します。
+- [原画との照合](guide.md)で原画と投影図をドラッグして比較し、はみ出した部品を特定します。
 - [組み付けの検査](joints.md)で差し込み経路と面の距離を調べます。
 - [UE連携](unreal.md)で静的メッシュや可動アクター、レベルシーケンスを作ります。
 - [設計とテスト](design.md)で制限や確認項目を調べます。
