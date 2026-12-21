@@ -144,7 +144,13 @@ def enforce(limits,name,axis,angle,shift):
 
 
 class Rig:
-    def __init__(self,source,inspect=True,limits=None,struts=()):
+    @classmethod
+    def from_checks(cls,source,checks,inspect=True):
+        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground"},
+              "unknown check specification")
+        return cls(source,inspect,checks.get("limits"),checks.get("struts",()),checks.get("ground"))
+
+    def __init__(self,source,inspect=True,limits=None,struts=(),ground=None):
         self.doc,self.data=load(source)
         self.origins={}
         self.parents={}
@@ -179,8 +185,6 @@ class Rig:
                       "expected a unique driven leaf "+name)
                 self.driven[name]=(peer,axis,lo,hi)
         self.order=sorted(self.parents,key=lambda name:name in self.driven)
-        if self.driven:
-            self.pose({})
         groups={}
         for i,v,idx,p,n in world(self.doc,self.data,True):
             ix=idx.reshape(-1,3)
@@ -198,6 +202,16 @@ class Rig:
                         self.inner[name]=shells
             self.bodies[name]=geometry(t,name)
             self.parts[name]=len(self.bodies[name].decompose())
+        self.ground=ground
+        if ground is not None:
+            roots=[n for n,p in self.parents.items() if p is None]
+            check(len(roots)==1,"ground contact needs a single root")
+            check(isinstance(ground,list) and ground and set(ground)<=self.bodies.keys(),
+                  "expected ground contact groups")
+            self.root=roots[0]
+            self.floor=min(self.bodies[k].bounding_box()[1] for k in ground)
+        if self.driven or ground is not None:
+            self.pose({})
 
     def _follow(self,name,matrices):
         peer,axis,lo,hi=self.driven[name]
@@ -257,6 +271,17 @@ class Rig:
                     static.add(name)
                 else:
                     moved[name]=self.bodies[name].transform(matrix[:3].copy())
+        if self.ground is not None:
+            root=nodes[self.root]
+            check("move" not in operations.get(self.root,{}),"ground contact drives root translation")
+            low=min(moved[k].bounding_box()[1] for k in self.ground)
+            for name,body in moved.items():
+                check(body.bounding_box()[1]>=low-1.e-6,"below support plane "+name)
+            lift=self.floor-low
+            if lift:
+                root["translation"][1]+=float(lift)
+                moved={k:b.translate((0,lift,0)) for k,b in moved.items()}
+                # A common shift preserves all pairwise gaps of the static set.
         return (doc,self.data),moved,static
 
     def report(self,tolerance_mm=1,links=()):
@@ -276,11 +301,15 @@ class Rig:
         for k in range(steps+1):
             op=fraction(operations,k/steps)
             travel={}
-            _,bodies,_=self.pose(op,travel)
+            (doc,_),bodies,_=self.pose(op,travel)
             contact=inspect_pose(bodies,tolerance_mm)
             contacts=check_attachments(bodies,links)
             results.append(dict(step=k,fraction=k/steps,travel_cm=travel,
                                 detached=[p for p in contacts if not p["within"]],**contact))
+            if self.ground is not None:
+                root=doc["scenes"][0]["nodes"][0]
+                results[-1]["root_lift_cm"]=round(
+                    (doc["nodes"][root]["translation"][1]-self.origins[self.root][1])*100,6)
         return results
 
 
@@ -291,6 +320,7 @@ if __name__=="__main__":
     parser.add_argument("--links",help="JSON array of [group, group, maximum gap in mm]")
     parser.add_argument("--limits",help="JSON object of local hinges and linear slides")
     parser.add_argument("--struts",help="JSON array of driven sleeve and rod endpoints")
+    parser.add_argument("--ground",nargs="+",help="keep the lowest named support at its bind height")
     parser.add_argument("--out")
     parser.add_argument("--mm",type=float,default=1)
     parser.add_argument("--steps",type=int,help="intervals to sample from rest to each pose")
@@ -299,7 +329,7 @@ if __name__=="__main__":
         parser.error("--steps needs --poses and a positive integer")
     limits=json.loads(Path(args.limits).read_text(encoding="utf-8-sig")) if args.limits else None
     struts=json.loads(Path(args.struts).read_text(encoding="utf-8-sig")) if args.struts else []
-    rig=Rig(args.source,limits=limits,struts=struts)
+    rig=Rig(args.source,limits=limits,struts=struts,ground=args.ground)
     links=json.loads(Path(args.links).read_text(encoding="utf-8-sig")) if args.links else []
     result=dict(bind=rig.report(args.mm,links))
     if args.poses:

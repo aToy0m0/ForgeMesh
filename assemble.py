@@ -12,8 +12,6 @@ from studio import Scene
 
 def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
     checks={} if checks is None else checks
-    check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts"},
-          "unknown check specification")
     check(isinstance(steps,int) and steps>0,"positive steps required")
     destination=Path(destination)
     check(not destination.exists(),"output directory already exists")
@@ -29,7 +27,7 @@ def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
         out.mkdir()
         model=out/"model.glb"
         groups=Solids(raw).write(model)
-        rig=Rig(model,limits=checks.get("limits"),struts=checks.get("struts",()))
+        rig=Rig.from_checks(model,checks)
         links=checks.get("links",[])
         bind=rig.report(1,links)
         failures=[]
