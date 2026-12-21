@@ -30,6 +30,46 @@ def copies_touch(a,b,tol=0):
         max(a[i],b[i])<=min(a[i+3],b[i+3])+tol for i in range(3))
 
 
+def inner_shells(t):
+    """Find closed inward-facing surfaces, even when part of one solid."""
+    # Weld by positions including material and normal seams. Each triangle
+    # links its three vertices to the smallest current component label.
+    xyz,index=np.unique(t.reshape(-1,3),axis=0,return_inverse=True)
+    ix=index.reshape(-1,3)
+    parent=np.arange(len(xyz))
+    while True:
+        before=parent.copy()
+        labels=before[ix]
+        np.minimum.at(parent,labels,labels.min(1)[:,None])
+        parent=parent[parent]
+        if np.array_equal(before,parent):
+            break
+    ids=parent[ix[:,0]]
+    result=[]
+    for label in np.unique(ids):
+        tri=t[ids==label]
+        a,b,c=(tri-tri[0,0]).transpose(1,0,2)
+        volume=np.sum(a*np.cross(b,c))/6
+        if volume<0:
+            result.append(dict(volume_mm3=float(-volume*1e9),
+                               min_m=tri.min((0,1)).tolist(),max_m=tri.max((0,1)).tolist()))
+    return result
+
+
+def check_attachments(bodies,links):
+    """Check selected mates against a maximum allowed gap, inclusive in mm."""
+    result=[]
+    for a,b,limit in links:
+        check(a in bodies and b in bodies and a!=b,"invalid attachment")
+        check(np.isfinite(limit) and limit>=0,"invalid gap limit")
+        # A capped minimum would understate large separations.
+        box=np.array([bodies[k].bounding_box() for k in (a,b)])
+        radius=np.linalg.norm(box[:,3:].max(0)-box[:,:3].min(0))
+        gap=bodies[a].min_gap(bodies[b],float(radius))*1000
+        result.append(dict(pair=[a,b],gap_mm=round(gap,6),limit_mm=limit,within=gap<=limit))
+    return result
+
+
 def inspect_pose(bodies,tolerance_mm=1,ignore_static=None):
     """Return actual overlaps and nearby pairs. Distances use millimeters."""
     check(tolerance_mm>0,"positive proximity threshold required")
@@ -61,7 +101,9 @@ class Rig:
         self.origins={}
         self.parents={}
         self.bodies={}
+        self.inspected=inspect
         self.issues={}
+        self.inner={}
         self.parts={}
         self.count=0
         def visit(i,parent):
@@ -86,6 +128,10 @@ class Rig:
                 errors=topology(t,n)
                 if errors:
                     self.issues[name]=errors
+                else:
+                    shells=inner_shells(t)
+                    if shells:
+                        self.inner[name]=shells
             self.bodies[name]=geometry(t,name)
             self.parts[name]=len(self.bodies[name].decompose())
 
@@ -124,8 +170,10 @@ class Rig:
                     moved[name]=self.bodies[name].transform(matrix[:3].copy())
         return (doc,self.data),moved,static
 
-    def report(self,tolerance_mm=1):
+    def report(self,tolerance_mm=1,links=()):
+        check(self.inspected,"construct Rig with inspection enabled for full reports")
         return dict(triangles=self.count,topology=self.issues,components=self.parts,
+                    enclosed_voids=self.inner,attachments=check_attachments(self.bodies,links),
                     **inspect_pose(self.bodies,tolerance_mm))
 
     def sample(self,operations,tolerance_mm=1):
@@ -137,17 +185,20 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("source")
     parser.add_argument("--poses")
+    parser.add_argument("--links",help="JSON array of [group, group, maximum gap in mm]")
     parser.add_argument("--out")
     parser.add_argument("--mm",type=float,default=1)
     args=parser.parse_args()
     rig=Rig(args.source)
-    result=dict(bind=rig.report(args.mm))
+    links=json.loads(Path(args.links).read_text(encoding="utf-8-sig")) if args.links else []
+    result=dict(bind=rig.report(args.mm,links))
     if args.poses:
         result["poses"]={}
         for key,op in json.loads(Path(args.poses).read_text(encoding="utf-8-sig")).items():
             check(key and all(c.isalnum() or c in "_-" for c in key),"invalid pose name")
             pair,bodies,_=rig.pose(op)
             result["poses"][key]=inspect_pose(bodies,args.mm)
+            result["poses"][key]["attachments"]=check_attachments(bodies,links)
             if args.out:
                 save(Path(args.out)/(key+".glb"),*pair)
     print(json.dumps(result))

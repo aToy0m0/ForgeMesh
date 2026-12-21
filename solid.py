@@ -133,10 +133,12 @@ class Solids:
             normals=v[:,3:6].astype("<f4")
             ix=out.tri_verts.astype("<u4")
             groups={}
+            visible=set()
             for j,tag in enumerate(out.run_original_id):
                 start,stop=out.run_index[j:j+2]//3
                 if start==stop:
                     continue
+                visible.add(tag)
                 groups.setdefault(self.colors[tag],[]).append(ix[start:stop])
             mesh["primitives"]=[]
             for material,chunks in sorted(groups.items()):
@@ -144,7 +146,10 @@ class Solids:
                 attrs=dict(POSITION=append(pos[unique],True),NORMAL=append(normals[unique]))
                 mesh["primitives"].append(dict(attributes=attrs,indices=append(index.astype("<u4")),
                                                material=int(material)))
-            metrics[name]=dict(triangles=len(ix),volume_cm3=body.volume()*1e6,components=len(body.decompose()))
+            sources=self.inputs[name]+self.inserts[name]+self.cuts[name]
+            hidden=[self.labels[b.original_id()] for b in sources if b.original_id() not in visible]
+            metrics[name]=dict(triangles=len(ix),volume_cm3=body.volume()*1e6,
+                               components=len(body.decompose()),no_surviving_faces=sorted(hidden))
         save(path,doc,binary)
         return metrics
 
