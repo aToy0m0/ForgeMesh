@@ -1,0 +1,35 @@
+from tempfile import TemporaryDirectory
+from pathlib import Path
+import json
+from assemble import build
+from parts import Assembly
+
+a=Assembly()
+a.material("paint","577082")
+a.group("seat")
+a.block("plate","paint",[0,0,0],[6,4,2])
+a.group("arm",[2,0,3],"seat")
+a.block("lever","paint",[6,0,3],[10,2,2])
+limits=dict(arm=dict(type="hinge",axis=[0,1,0],range=[-45,180]))
+with TemporaryDirectory() as tmp:
+    folder=Path(tmp)
+    a.export(folder/"lever")
+    src=folder/"lever.json"
+    dest=folder/"output"
+    def attempt(angle):
+        check=dict(limits=limits,links=[["arm","seat",20]],
+                   poses=dict(raise_arm=dict(arm=dict(axis=[0,1,0],angle=angle))))
+        return build(src,dest,check,steps=2,strict=True,preview=False)
+    invalid=attempt(180)
+    assert not dest.exists() and invalid["failures"]==["pose_raise_arm"]
+    bad=invalid["poses"]["raise_arm"]["violations"]
+    assert len(bad)==1 and bad[0]["step"]==1
+    assert attempt(-30)["ok"]
+    assert set(f.name for f in dest.iterdir())=={"report.json","model.glb","pose_raise_arm.glb"}
+    assert json.loads((dest/"report.json").read_text())["ok"]
+    try:
+        attempt(-30)
+        raise AssertionError("overwrote a directory")
+    except ValueError as e:
+        assert "exists" in str(e)
+print("PASS")
