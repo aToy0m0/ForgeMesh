@@ -9,4 +9,4 @@ cl /nologo /EHsc /O2 /std:c++20 /utf-8 /MT /I"%RAPIDJSON_INCLUDE%" forge.cpp /Fe
 if errorlevel 1 exit /b 1
 cl /nologo /EHsc /O2 /std:c++20 /utf-8 /MT /LD surface.cpp clearance.cpp /Fe:surface.dll
 if errorlevel 1 exit /b 1
-cl /nologo /EHsc /O2 /std:c++20 /utf-8 /MT /openmp /LD studio.cpp /Fe:studio.dll
+cl /nologo /EHsc /O2 /std:c++20 /utf-8 /MT /LD studio.cpp /Fe:studio.dll
