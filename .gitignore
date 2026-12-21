@@ -30,3 +30,5 @@
 !/test_parts.py
 !/studio.cpp
 !/studio.py
+!/inspect_mesh.py
+!/test_inspection.py

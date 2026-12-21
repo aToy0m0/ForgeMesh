@@ -119,3 +119,60 @@ extern "C" __declspec(dllexport) double clearance(const Tri* a,int na,const Tri*
         return sqrt(query(Tree(a,na),0,Tree(b,nb),0,INFINITY));
     }catch(...){return -1;}
 }
+
+// Detect strict edge crossings. Excludes shared edges and coplanar contact.
+namespace {
+bool crosses(const Tri& a,const Tri& b){
+    V n=(b[1]-b[0]).cross(b[2]-b[0]);
+    double tol=1.e-7*sqrt(n.norm2());
+    for(int i=0;i<3;i++){
+        V p=a[i],q=a[(i+1)%3];
+        double h=(p-b[0]).dot(n),g=(q-b[0]).dot(n);
+        if((h>tol&&g< -tol)||(h< -tol&&g>tol)){
+            V hit=p+(q-p)*(h/(h-g));
+            if(inside(hit,b,n))return true;
+        }
+    }
+    return false;
+}
+bool pierce(const Tree& tree,int node,const Tri& t,const Box& box){
+    auto& n=tree.nodes[node];
+    if(n.box.gap(box)>0)return false;
+    if(n.left>=0)return pierce(tree,n.left,t,box)||pierce(tree,n.right,t,box);
+    for(int j=n.begin;j<n.end;j++){
+        if(crosses(t,tree.tris[j])||crosses(tree.tris[j],t))return true;
+    }
+    return false;
+}
+bool enclosed(V p,const Tree& b){
+    // Generalized winding number. Only evaluated on disjoint closed shells.
+    double total=0;
+    for(auto& t:b.tris){
+        V x=t[0]-p,y=t[1]-p,z=t[2]-p;
+        double a=sqrt(x.norm2()),d=sqrt(y.norm2()),c=sqrt(z.norm2());
+        total+=atan2(x.dot(y.cross(z)),a*d*c+x.dot(y)*c+y.dot(z)*a+z.dot(x)*d);
+    }
+    return abs(total)>3.141592653589793;
+}
+}
+extern "C" __declspec(dllexport) int contact(const Tri* a,int na,const Tri* b,int nb,double* gap){
+    try{
+        if(na<=0||nb<=0)return -1;
+        Tree B(b,nb);
+        if(a!=b){
+            Tree A(a,na);
+            *gap=sqrt(query(A,0,B,0,INFINITY));
+            if(*gap>1.e-7){
+                if(A.nodes[0].box.gap(B.nodes[0].box)>0)return 0;
+                if(enclosed(a[0][0],B))return 3;
+                if(enclosed(b[0][0],A))return 4;
+                return 0;
+            }
+        }
+        for(int i=0;i<na;i++){
+            Box box;box.add(a[i]);
+            if(pierce(B,0,a[i],box))return 2;
+        }
+        return a==b?0:1;
+    }catch(...){return -1;}
+}
