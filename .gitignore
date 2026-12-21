@@ -17,3 +17,6 @@
 **/*.fbx
 **/*.blend
 **/.env*
+!/test_views.py
+!/fit.py
+!/compare.py
