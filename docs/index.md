@@ -1,9 +1,17 @@
-**English** · [日本語](ja/index.md)
+**English**　/　[日本語](ja/index.md)
 
-# Documentation
+# ForgeMesh documentation
 
-- [Build and quick start](../README.md)
-- [Modeling, editing and reference matching](guide.md)
-- [Joint clearance and mounting](joints.md)
-- [Design, limitations and tests](design.md)
-- [Pipeline diagram](pipeline.png) / [Editable source](pipeline.drawio)
+[Build the inspection lamp](../README.md) and follow a part from a cross section to an actor in the editor.
+
+| Task | Guide |
+|---|---|
+| Shape an assembly and measure motion | [Mechanical assemblies](mechanics.md) |
+| Edit an existing GLB or compare a reference | [Modeling and comparison](guide.md) |
+| Check the path of an individual insertion | [Joint clearance and mounting](joints.md) |
+| Choose between a static mesh and a moving rig | [Unreal Engine](unreal.md) |
+| Understand the file limits or run the tests | [Design and verification](design.md) |
+
+![From an editable source through inspection to export](pipeline.png)
+
+[Editable diagram](pipeline.drawio)　·　[Dependency notice](../NOTICE.txt)

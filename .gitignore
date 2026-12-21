@@ -2,6 +2,16 @@
 !/.gitignore
 !/README.md
 !/docs/
+/docs/*
+!/docs/*.md
+!/docs/ja/
+/docs/ja/*
+!/docs/ja/*.md
+!/docs/pipeline.drawio
+!/docs/pipeline.png
+!/docs/probe.png
+!/docs/lamp.png
+!/docs/lamp-views.png
 !/forge.cpp
 !/surface.cpp
 !/build.cmd
@@ -55,3 +65,4 @@
 !/ue_sequence.py
 !/lamp.py
 !/test_lamp.py
+!/requirements.txt
