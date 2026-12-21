@@ -76,6 +76,8 @@ Use `present.py --axes` with the same checks to add individual joint trials. The
 
 The checks describe a visual model. They do not establish physical strength, mass balance, manufacturing tolerances or a collision-free continuum.
 
+Use Exploded view to move group centers apart. Select a part to see a dashed line from its original pivot to the display position. Reset restores the assembly. Gap measurements and warnings always use the assembled pose. Display offsets do not test a removal path.
+
 ## Check between poses
 
 A narrow stop can pass through a moving arm between two samples. After a successful assembly, run a separate check for pairwise clearance on each path from rest to a named pose.

@@ -19,6 +19,8 @@ const labels = {
   still:["Checked the saved geometry at rest.","基準姿勢の保存形状を検査しています。"],
   offline:["WebGL 2 is unavailable. Showing a still render.","WebGL 2 が利用できないため静止画を表示しています。"],
   support:["Root offset","接地補正"], conflict:["Overlap","めり込み"], gap:["Gap","すき間"], shape:["Shell","形状"],
+  explode:["Exploded view","分解表示"], restore:["Reset","戻す"],
+  spacing:["Display offsets only. Gaps and warnings describe the assembled pose.","表示だけを離しています。隙間と警告は組み付けた姿勢の値です。"],
   unmounted:["No path to anchor","基準部品に未接続"],
   mates:["Interface gaps · mm","接続部のすき間 · mm"]
 };
@@ -165,6 +167,35 @@ function setup(){
   gl.disable(gl.DITHER);
   for(const p of model.parts) p.xyz=new Float32Array(bytes.buffer,p.start,p.vertices*6);
 }
+// Keep layout offsets separate from the sampled poses, checks and GLB.
+const offsets=new Map();
+let spread=0;
+function arrangement(){
+  const bounds=new Map();
+  for(const part of model.parts){
+    if(!bounds.has(part.node))bounds.set(part.node,[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]]);
+    const [a,b]=bounds.get(part.node);
+    for(let j=0;j<part.xyz.length;j+=6)for(let i=0;i<3;i++){
+      const value=part.xyz[j+i];
+      a[i]=Math.min(a[i],value);b[i]=Math.max(b[i],value);
+    }
+  }
+  const origin=scale(add(lo,hi),.5);
+  for(const [node,[a,b]] of bounds){
+    const p=add(scale(add(a,b),.5),model.rest.matrices[node].slice(12,15));
+    const delta=sub(p,origin);
+    // Expand the spacing between nearby centers as well as distant groups.
+    const distance=Math.hypot(...delta);
+    offsets.set(node,scale(delta,distance>0?1+radius*.13/distance:0));
+  }
+}
+function displayed(node){
+  const m=frame.matrices[node];
+  if(!spread||solo)return m;
+  const v=offsets.get(node),shifted=m.slice();
+  for(let k=0;k<3;k++)shifted[12+k]+=spread*v[k];
+  return shifted;
+}
 function visible(item){return !solo||focus===item.node}
 function fit(){
   // Fit to the actual vertices. A long thin part seen end-on should fill the viewport.
@@ -174,7 +205,7 @@ function fit(){
   let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
   for(const p of model.parts){
     if(!visible(p)) continue;
-    const m=frame.matrices[p.node],v=p.xyz;
+    const m=displayed(p.node),v=p.xyz;
     for(let j=0;j<v.length;j+=6){
       const a=v[j],b=v[j+1],c=v[j+2];
       const x=m[0]*a+m[4]*b+m[8]*c+m[12];
@@ -223,7 +254,7 @@ function draw(picking=false){
   const bad=messages();
   for(const part of model.parts){
     if(!visible(part)) continue;
-    gl.uniformMatrix4fv(u.world,false,frame.matrices[part.node]);
+    gl.uniformMatrix4fv(u.world,false,displayed(part.node));
     gl.uniform3fv(u.base,part.rgb);
     gl.uniform3fv(u.glow,part.emission);
     gl.uniform1f(u.metal,part.metal);
@@ -238,10 +269,20 @@ function draw(picking=false){
   }
   const mark=el("pivot");
   mark.hidden=focus<0;
+  const guide=el("guide");
+  guide.style.display=focus>=0&&spread&&!solo?"block":"none";
   if(focus>=0){
-    const point=sub(frame.matrices[focus].slice(12,15),center);
-    mark.style.left=w/2+dot(right,point)*s+pan[0]+"px";
-    mark.style.top=h/2-dot(up,point)*s+pan[1]+"px";
+    const point=sub(displayed(focus).slice(12,15),center);
+    const x=w/2+dot(right,point)*s+pan[0],y=h/2-dot(up,point)*s+pan[1];
+    mark.style.left=x+"px";mark.style.top=y+"px";
+    if(spread&&!solo){
+      const delta=scale(offsets.get(focus),spread);
+      const a=x-dot(right,delta)*s,b=y+dot(up,delta)*s;
+      const [line,circle]=guide.children;
+      line.setAttribute("x1",a);line.setAttribute("y1",b);
+      line.setAttribute("x2",x);line.setAttribute("y2",y);
+      circle.setAttribute("cx",a);circle.setAttribute("cy",b);
+    }
   }
 }
 function pickPart(event){
@@ -275,6 +316,8 @@ function go(index){
 }
 function isolate(state){
   solo=state;
+  el("explode").disabled=solo;
+  el("spacing").hidden=solo||!spread;
   el("solo").classList.toggle("on",state);
   el("solo").setAttribute("aria-pressed",String(state));
   fit();draw();
@@ -329,6 +372,14 @@ function interactions(){
     el("play").textContent=text("pause");
     timer=setInterval(()=>{go(step+1);if(step===end) stop()},Math.max(36,1500/end));
   };
+  el("explode").oninput=()=>{
+    spread=Number(el("explode").value)/100;
+    el("spread").textContent=el("explode").value+"%";
+    el("restore").disabled=!spread;
+    el("spacing").hidden=solo||!spread;
+    fit();draw();
+  };
+  el("restore").onclick=()=>{el("explode").value=0;el("explode").oninput()};
   el("solo").onclick=()=>isolate(!solo);
   el("group").onchange=()=>{
     focus=Number(el("group").value);
@@ -349,6 +400,7 @@ function still(){
     document.querySelector(selector).hidden=true;
   el("poster").src="data:image/png;base64,"+model.preview;
   el("poster").hidden=el("unsupported").hidden=false;
+  el("guide").style.display="none";
   frame=model.rest;messages();
 }
 function start(){
@@ -376,6 +428,7 @@ function start(){
     el("progress").textContent="0 / "+el("time").max;
   }
   choose(mode);
+  if(groups.length>1)arrangement();
   interactions();
   canvas.addEventListener("webglcontextlost",still);
 }
