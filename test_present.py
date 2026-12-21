@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from parts import Assembly
 from solid import Solids
-from present import present
+from present import present,axis_trials
 
 a=Assembly()
 a.material("paint","11aaa0")
@@ -33,6 +33,11 @@ with TemporaryDirectory() as tmp:
     assert np.allclose(frames[1]["matrices"][1][12:15],[.03,.04,0])
     expected=sum(p["vertices"]*24+p["count"]*4 for p in payload["parts"])
     assert len(base64.b64decode(payload["binary"]))==expected
+    tests=list(axis_trials(dict(limits=dict(
+        arm=dict(type="hinge",axis=[0,1,0],range=[-5,10]),
+        base=dict(type="slide",axis=[0,0,2],range=[0,5]))),["arm","base"]))
+    assert len(tests)==3 and tests[0][2]["arm"]["angle"]==-5
+    assert tests[2][2]["base"]["move"]==[0,0,5]
     try:
         present(source,target)
         raise AssertionError("overwrote an existing page")
