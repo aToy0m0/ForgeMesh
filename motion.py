@@ -85,6 +85,25 @@ def check_attachments(bodies,links):
     return result
 
 
+def mount_paths(names,anchor,attachments):
+    """Only passing, measured links can support another group."""
+    adjacent={k:[] for k in names}
+    check(anchor in adjacent,"missing anchor body")
+    for link in attachments:
+        if link["within"]:
+            a,b=link["pair"]
+            adjacent[a].append(b)
+            adjacent[b].append(a)
+    parents={anchor:None}
+    queue=[anchor]
+    for current in queue:
+        for peer in adjacent[current]:
+            if peer not in parents:
+                parents[peer]=current
+                queue.append(peer)
+    return dict(anchor=anchor,via=parents,unmounted=sorted(set(adjacent)-set(parents)))
+
+
 def inspect_pose(bodies,tolerance_mm=1,ignore_static=None):
     """Return actual overlaps and nearby pairs. Distances use millimeters."""
     check(tolerance_mm>0,"positive proximity threshold required")
@@ -159,11 +178,12 @@ def enforce(limits,name,axis,angle,shift):
 class Rig:
     @classmethod
     def from_checks(cls,source,checks,inspect=True):
-        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground"},
+        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground","anchor"},
               "unknown check specification")
-        return cls(source,inspect,checks.get("limits"),checks.get("struts",()),checks.get("ground"))
+        return cls(source,inspect,checks.get("limits"),checks.get("struts",()),
+                   checks.get("ground"),checks.get("anchor"))
 
-    def __init__(self,source,inspect=True,limits=None,struts=(),ground=None):
+    def __init__(self,source,inspect=True,limits=None,struts=(),ground=None,anchor=None):
         self.doc,self.data=load(source)
         self.origins={}
         self.parents={}
@@ -215,6 +235,8 @@ class Rig:
                         self.inner[name]=shells
             self.bodies[name]=geometry(t,name)
             self.parts[name]=len(self.bodies[name].decompose())
+        self.anchor=anchor
+        check(anchor is None or anchor in self.bodies,"missing anchor body")
         self.ground=ground
         if ground is not None:
             roots=[n for n,p in self.parents.items() if p is None]
@@ -307,9 +329,12 @@ class Rig:
 
     def report(self,tolerance_mm=1,links=()):
         check(self.inspected,"construct Rig with inspection enabled for full reports")
-        return dict(triangles=self.count,topology=self.issues,components=self.parts,
+        result=dict(triangles=self.count,topology=self.issues,components=self.parts,
                     enclosed_voids=self.inner,attachments=check_attachments(self.bodies,links),
                     **inspect_pose(self.bodies,tolerance_mm))
+        if self.anchor is not None:
+            result["mounts"]=mount_paths(self.bodies,self.anchor,result["attachments"])
+        return result
 
     def sample(self,operations,tolerance_mm=1):
         _,moved,static=self.pose(operations)
@@ -321,6 +346,8 @@ class Rig:
         contacts=check_attachments(bodies,links)
         row=dict(fraction=t,travel_cm=travel,detached=[p for p in contacts if not p["within"]],
                  **inspect_pose(bodies,tolerance_mm))
+        if self.anchor is not None:
+            row["unmounted"]=mount_paths(self.bodies,self.anchor,contacts)["unmounted"]
         if contacts:
             row["gaps_mm"]=[p["gap_mm"] for p in contacts]
         if self.ground is not None:

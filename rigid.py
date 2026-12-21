@@ -30,6 +30,7 @@ def export_rigid(source,destination,checks=None,steps=24):
     check(not any(bind[k] for k in ("topology","enclosed_voids","overlaps_mm3")) and
           all(x==1 for x in rig.parts.values()) and all(x["within"] for x in bind["attachments"]),
           "unresolved assembly issues, inspect the bind pose")
+    check(not bind.get("mounts",{}).get("unmounted"),"unmounted groups, inspect the anchor links")
     order=[i for i,m in transforms(doc)]
     check(len(order)==len(rig.bodies) and len(order)<=9999,"each group must have a mesh")
     def frame(scene):

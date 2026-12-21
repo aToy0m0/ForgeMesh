@@ -148,6 +148,7 @@ def evaluate(source,checks,minimum_mm=.05,depth=14):
     check(not any(bind[k] for k in ("topology","enclosed_voids","overlaps_mm3"))
           and all(n==1 for n in rig.parts.values()),"invalid bind solids")
     check(all(p["within"] for p in bind["attachments"]),"invalid bind attachments")
+    check(not bind.get("mounts",{}).get("unmounted"),"unmounted groups, inspect the anchor links")
     paths={k:trace(rig,ops,minimum_mm,depth) for k,ops in checks["poses"].items()}
     return dict(ok=all(p["ok"] for p in paths.values()),minimum_mm=minimum_mm,
                 margin_mm=round(PAD*1000,8),depth=depth,paths=paths)

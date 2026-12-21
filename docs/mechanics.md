@@ -37,6 +37,7 @@ This subset of the lamp checks is sufficient to build a single pose.
 
 ```json
 {
+  "anchor": "Base",
   "limits": {
     "Yoke": {"type":"hinge", "axis":[0,0,1], "range":[-75,75]},
     "Head": {"type":"hinge", "axis":[0,1,0], "range":[-36,34]}
@@ -50,6 +51,7 @@ This subset of the lamp checks is sufficient to build a single pose.
 
 - `hinge` uses signed degrees. `slide` uses a local displacement such as `{"move":[0,0,3]}` in centimeters. Ranges include zero. Axes are local to the parent rest frame. When `limits` is present, omitted joints are fixed except for driven endpoints and floor compensation.
 - A link can specify `[a,b,max_mm]` or `[a,b,min_mm,max_mm]`. A gap outside the inclusive band fails the check. Choose limits for each interface. The lamp values only apply to this example.
+- Set the optional `anchor` to the name of one rigid body to require a measured connection path for every group. Only passing `links` count. Parenting and proximity alone cannot connect a part. Follow `bind.mounts.via` toward the anchor or inspect `unmounted` for groups with no path. Omit this field for deliberately separate objects.
 - `ground` can list one or more contact groups in a single-root assembly. The lowest contact stays at its rest height. The root cannot also receive a manual translation. Other parts below the support plane raise an error. This does not constrain horizontal foot slip or balance.
 - `struts` takes entries such as `{"sleeve":"Outer","rod":"Inner","axis":[0,1,0],"range_cm":[8,14]}`. Use two unique leaf groups on separate mounts with the two mounting pivots as origins. Each endpoint rotates to follow the other in the prescribed plane. The distance between origins must stay in range. Author the tube, recess and rod geometry yourself and include mate checks.
 

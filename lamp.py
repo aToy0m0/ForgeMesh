@@ -80,6 +80,7 @@ def lamp():
     m.tube("Handle","slate",[[-4.4,0,24],[-4.4,0,26.7],[1.9,0,26.7],[1.9,0,24]],.54,1.05)
     m.barrel("Grip","rubber",[-3.2,0,26.7],[.7,0,26.7],.76,.1,20)
     checks=dict(
+        anchor="Base",
         links=[["Base","Yoke",.35,1.2],["Yoke","Head",.35,1.2]],
         limits=dict(Yoke=dict(type="hinge",axis=[0,0,1],range=[-75,75]),
                     Head=dict(type="hinge",axis=[0,1,0],range=[-36,34])),

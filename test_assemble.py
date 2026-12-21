@@ -28,6 +28,10 @@ with TemporaryDirectory() as tmp:
     assert 0<crossing["failed"]["fraction"]-crossing["last_pass"]<.001
     box=bad[0]["overlap_bounds"][0]
     assert box["min_cm"][2]>=-1.00001 and box["max_cm"][2]<=1.00001
+    # Parenting nodes in the GLB cannot establish physical attachment.
+    floating=build(src,dest,dict(anchor="seat"),preview=False)
+    assert not dest.exists() and floating["failures"]==["unmounted"]
+    assert floating["bind"]["mounts"]["unmounted"]==["arm"]
     assert attempt(-30)["ok"]
     assert set(f.name for f in dest.iterdir())=={"report.json","model.glb","pose_raise_arm.glb"}
     assert json.loads((dest/"report.json").read_text())["ok"]
