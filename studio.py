@@ -2,12 +2,13 @@
 import argparse
 import ctypes as ct
 import os
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from compare import world
-from mesh import load,check,f32
+from mesh import load,check,f32,array
 from parts import unit, X, Y, Z, bytes_to_rgb
 
 native_studio=ct.CDLL(str(Path(__file__).resolve().with_name("studio.dll")))
@@ -19,11 +20,60 @@ def zup(v):
     return v[:,[0,2,1]]*[1,-1,1]
 
 
+def image_map(doc,data,index):
+    image=doc["images"][doc["textures"][index]["source"]]
+    check(image.get("mimeType")=="image/png" and "bufferView" in image,
+          "expected embedded PNG")
+    view=doc["bufferViews"][image["bufferView"]]
+    start=view.get("byteOffset",0)
+    with Image.open(BytesIO(data[start:start+view["byteLength"]])) as raw:
+        n=raw.width
+        check(raw.format=="PNG" and n==raw.height and 32<=n<=2048 and not n & (n-1),
+              "invalid square surface tile")
+        return np.asarray(raw.convert("RGB"),np.float32)/255
+
+
+def mapping(doc,data,p,material,indices,layers):
+    result=np.zeros((indices.size//3,20),np.float32)
+    params=material["pbrMetallicRoughness"]
+    if "baseColorTexture" not in params:
+        check(not params.get("metallicRoughnessTexture") and not material.get("normalTexture"),
+              "incomplete surface recipe")
+        result[:,18]=-1
+        return result
+    normal=material["normalTexture"]
+    maps=[params["baseColorTexture"],params["metallicRoughnessTexture"],normal]
+    check(all(m.get("texCoord",0)==0 and "extensions" not in m for m in maps),
+          "expected baked texture coordinates")
+    key=tuple(m["index"] for m in maps)
+    if key not in layers:
+        check(len(layers)<16,"too many different surface patterns")
+        color,orm,n=[image_map(doc,data,i) for i in key]
+        check(color.shape==orm.shape==n.shape and
+              (not layers or color.shape[:2]==next(iter(layers.values())).shape[:2]),
+              "surface tile sizes differ")
+        check(color.shape[0]**2*(1+len(layers))<=16777216,"texture memory limit")
+        color=np.where(color<=.04045,color/12.92,((color+.055)/1.055)**2.4)
+        layers[key]=np.dstack([color,orm[:,:,1:],2*n-1])
+    idx=indices.reshape(-1,3)
+    uv=array(doc,data,p["attributes"]["TEXCOORD_0"])
+    t=array(doc,data,p["attributes"]["TANGENT"])
+    check(t.shape==(len(uv),4) and uv.shape[1]==2 and idx.max()<len(uv),
+          "invalid texture channels")
+    result[:,:18]=np.column_stack([uv,zup(t),t[:,3]])[idx].reshape(-1,18)
+    result[:,18]=list(layers).index(key)
+    result[:,19]=normal.get("scale",1.)
+    check(np.isfinite(result).all() and abs(result).max()<1.e8,"invalid surface mapping")
+    return result
+
+
 class Scene:
     def __init__(self,source,include=None,offsets=None,overrides=None):
         doc,data=load(source) if isinstance(source,(str,Path)) else source
         chunks=[]
         colors=[]
+        layers={}
+        maps=[]
         for i,v,idx,primitive,normals in world(doc,data,attributes=True):
             name=doc["nodes"][i].get("name",str(i))
             if include is not None and name not in include:
@@ -36,6 +86,8 @@ class Scene:
             if overrides and name in overrides:
                 color[:3]=overrides[name]
             triangles=np.column_stack((pos,zup(normals)))[idx.reshape(-1,3)]
+            if doc.get("textures"):
+                maps.append(mapping(doc,data,primitive,material,idx,layers))
             chunks.append(triangles)
             colors.append(np.tile(color,(len(triangles),1)))
         check(chunks,"empty selection")
@@ -43,6 +95,10 @@ class Scene:
         self.materials=np.ascontiguousarray(np.vstack(colors),dtype="f4")
         check(np.isfinite(self.triangles).all() and np.isfinite(self.materials).all(),"nonfinite mesh")
         check(self.materials.shape==(len(self.triangles),8),"invalid materials")
+        self.surface_args=()
+        if layers:
+            atlas=np.ascontiguousarray(list(layers.values()),dtype="f4")
+            self.surface_args=(np.ascontiguousarray(np.vstack(maps)),atlas,atlas.shape[1],len(layers))
         self.points=self.triangles[:,:,:3].reshape(-1,3)
 
     def render(self,eye=(1,.8,.42),size=(960,960),rays=4,aa=1,ground=False,
@@ -68,8 +124,13 @@ class Scene:
         arr=np.zeros((h,w,3),np.float32)
         threads=threads or min(6,os.cpu_count() or 1)
         check(1<=threads<=64,"invalid thread count")
-        ret=native_studio.studio(self.triangles,self.materials,len(self.triangles),params,
-                                 scale*aa,w,h,rays,int(ground),threads,arr)
+        render=native_studio.studio
+        if self.surface_args:
+            render=native_studio.studio_maps
+            render.argtypes=[*native_studio.studio.argtypes,f32,f32,ct.c_int,ct.c_int]
+            render.restype=ct.c_int
+        ret=render(self.triangles,self.materials,len(self.triangles),params,
+                   scale*aa,w,h,rays,int(ground),threads,arr,*self.surface_args)
         check(ret==0,"renderer failed")
         bright=arr>.82
         arr[bright]=1-.18*np.exp(-((arr[bright]-.82)/.18))

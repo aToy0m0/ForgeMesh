@@ -106,7 +106,39 @@ struct Pixel {
     float depth=-1e15f;
     P point{},normal{},geometric{};
     int index=-1;
+    float u{},v{};
 };
+// A packed mapping per triangle. All channels in a tile use the same repeating UVs.
+struct Sample { P color; float rough,metal; P normal; };
+struct TexelVertex { float u,v; P t; float sign; };
+struct Mapping { TexelVertex a,b,c; float tile,strength; };
+static_assert(sizeof(Mapping)==20*sizeof(float)&&sizeof(Sample)==8*sizeof(float));
+Sample blend(const Sample& a,const Sample& b,float f){
+    return {a.color*(1-f)+b.color*f,lerp(a.rough,b.rough,f),
+            lerp(a.metal,b.metal,f),a.normal*(1-f)+b.normal*f};
+}
+void texture(Pixel& pixel,Color& material,const Mapping& m,const Sample* atlas,int size){
+    float b=pixel.u,c=pixel.v,a=1-b-c;
+    float u=(m.a.u*a+m.b.u*b+m.c.u*c),v=(m.a.v*a+m.b.v*b+m.c.v*c);
+    float x=(u-floorf(u))*size-.5f,y=(v-floorf(v))*size-.5f;
+    int i=int(floorf(x)),j=int(floorf(y));
+    auto get=[&](int s,int t)->const Sample&{
+        int mask=size-1;
+        return atlas[(int(m.tile)*size+(t&mask))*size+(s&mask)];
+    };
+    auto first=blend(get(i,j),get(i+1,j),x-i);
+    auto next=blend(get(i,j+1),get(i+1,j+1),x-i);
+    auto tex=blend(first,next,y-j);
+    material.albedo=material.albedo*tex.color;
+    material.rough*=tex.rough;
+    material.metal*=tex.metal;
+    P n=pixel.normal,t=m.a.t*a+m.b.t*b+m.c.t*c;
+    t=(t-n*n.dot(t)).unit();
+    float sign=m.a.sign*a+m.b.sign*b+m.c.sign*c;
+    P bitangent=n.cross(t)*(sign<0?-1.f:1.f);
+    P detail=n*tex.normal.z+(t*tex.normal.x+bitangent*tex.normal.y)*m.strength;
+    if(detail.dot(pixel.geometric)>0)pixel.normal=detail.unit();
+}
 struct Camera {
     P center,right,down,eye;
     float scale;
@@ -132,7 +164,7 @@ struct Camera {
             auto& pixel=pixels[w*y+x];
             float z=a.z+ab.z*u+ac.z*v;
             if(z<=pixel.depth)continue;
-            pixel={z,t.a.p*s+t.b.p*u+t.c.p*v,(t.a.n*s+t.b.n*u+t.c.n*v).unit(),face,index};
+            pixel={z,t.a.p*s+t.b.p*u+t.c.p*v,(t.a.n*s+t.b.n*u+t.c.n*v).unit(),face,index,u,v};
         }
     }
 };
@@ -207,8 +239,16 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
             reflection*(.035f+1.34f*polished))*(.13f+.87f*ao)+m.glow;
 }
 }
-extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,int count,
-    const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output){
+extern "C" __declspec(dllexport) int studio_maps(const Tri* tris,const Color* mats,int count,
+    const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
+    const Mapping* mappings,const Sample* atlas,int size,int layers){
+    if(mappings){
+        if(!atlas||size<32||size>2048||(size&(size-1))||layers<1||layers>16)return 1;
+        for(int i=0;i<count;i++){
+            float tile=mappings[i].tile;
+            if(!(tile>=-1 && tile<layers && floorf(tile)==tile))return 1;
+        }
+    }
     try{
         Camera cam{params[0],params[1],params[2],params[3],scale,w,h};
         vector<Pixel> pixels(size_t(w)*h);
@@ -225,10 +265,13 @@ extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,in
         auto shadeRows=[&](int start){
             for(int y=start;y<h;y+=threads)for(int x=0;x<w;x++){
                 int j=y*w+x;
-                const auto& p=pixels[j];
+                auto p=pixels[j];
                 P color=params[4];
                 if(p.index>=0){
-                    color=shade(p,mats[p.index],cam,tree,rays,j+1,radius,false,color);
+                    Color material=mats[p.index];
+                    if(mappings&&mappings[p.index].tile>=0)
+                        texture(p,material,mappings[p.index],atlas,size);
+                    color=shade(p,material,cam,tree,rays,j+1,radius,false,color);
                 }else if(floor&&rays&&cam.eye.z>.01f){
                     P origin=cam.center+cam.right*((x+.5f-w*.5f)/scale)+cam.down*((y+.5f-h*.5f)/scale);
                     float depth=-origin.z/cam.eye.z;
@@ -245,4 +288,9 @@ extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,in
         shadeRows(0);
         return 0;
     }catch(...){return 1;}
+}
+extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,int count,
+    const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output){
+    return studio_maps(tris,mats,count,params,scale,w,h,rays,floor,threads,output,
+                       nullptr,nullptr,0,0);
 }
