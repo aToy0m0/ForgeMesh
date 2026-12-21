@@ -29,6 +29,17 @@ with TemporaryDirectory() as tmp:
     assert not any(p["detached"] for p in sweep)
     moved=rig.sweep({"pin":{"move":[0,3,0]}},2,[["crank","pin",16]])
     assert [bool(p["detached"]) for p in moved]==[False,False,True]
+    limits=dict(crank=dict(type="hinge",axis=[0,1,0],range=[-10,35]),
+                pin=dict(type="slide",axis=[0,1,0],range=[0,3]))
+    locked=Rig(folder/"part.glb",limits=limits)
+    locked.pose({"crank":{"axis":[0,-1,0],"angle":-35},"pin":{"move":[0,3,0]}})
+    for op in [{"crank":{"angle":2}},{"crank":{"axis":[0,1,0],"angle":40}},
+               {"pin":{"move":[1,1,0]}},{"pin":{"move":[0,-1,0]}},{"base":{"angle":1}}]:
+        try:
+            locked.pose(op)
+            raise AssertionError("accepted invalid motion")
+        except ValueError:
+            pass
     save(folder/"posed.glb",*pair)
     for i,v,ix in world(*load(folder/"posed.glb")):
         name=rig.doc["nodes"][i]["name"]
