@@ -45,4 +45,27 @@ with TemporaryDirectory() as tmp:
         name=rig.doc["nodes"][i]["name"]
         ref=np.r_[v.min(0),v.max(0)]
         assert np.allclose(models[name].bounding_box(),ref,atol=1e-6)
+    # A swinging support dips below the floor halfway between level endpoints.
+    a=Assembly()
+    a.material("frame","62616a")
+    a.group("head")
+    a.block("case","frame",[0,0,20],[4,4,2])
+    a.group("leg",[0,0,10],"head")
+    a.block("foot","frame",[5,0,10],[10,2,2])
+    a.export(folder/"swing")
+    Solids(folder/"swing.glb").write(folder/"swing-out.glb")
+    probe=Rig.from_checks(folder/"swing-out.glb",dict(ground=["leg"]))
+    step={"leg":{"axis":[0,1,0],"angle":180}}
+    rows=probe.sweep(step,2)
+    assert np.allclose([s["root_lift_cm"] for s in rows],[0,9,0],atol=1.e-5)
+    for angle in (0,45,90,135,180):
+        posed,models,_=probe.pose({"leg":dict(axis=Y,angle=angle)})
+        assert np.isclose(min(v[:,1].min() for i,v,ix in world(*posed)),.09)
+        assert np.isclose(models["leg"].bounding_box()[1],.09)
+    for op in (dict(head=dict(move=[0,0,1])),dict(leg=dict(move=[0,0,20]))):
+        try:
+            probe.pose(op)
+            raise AssertionError("accepted conflicting floor constraint")
+        except ValueError:
+            pass
 print("PASS")
