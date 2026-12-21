@@ -7,6 +7,7 @@ from mesh import load,save,array
 from solid import Solids
 from studio import Scene
 from motion import Rig
+from diagnose import diagnose, edges
 
 a=Assembly()
 a.material("paint","2266aa")
@@ -28,6 +29,13 @@ with TemporaryDirectory() as tmp:
     assert report==dict(triangles=rig.count,sections=2)
     doc,data=load(out/"static.glb")
     assert len(doc["meshes"])==len(doc["nodes"])==1
+    stats=diagnose(out/"static.glb",1000)
+    assert stats["nodes"]["Assembly"]["problem_edges"]==0
+    assert all(p["triangles"]==p["thin_triangles"] and
+               not p["invalid_tangents"] and not p["collapsed_uv"] for p in stats["primitives"])
+    flat=np.array([[[0.,0.,0.],[1.,0.,0.],[0.,1.,0.]]])
+    assert edges(flat)["problem_edges"]==3
+    assert edges(np.repeat(flat,2,axis=0))["duplicate_faces"]==1
     for primitive in doc["meshes"][0]["primitives"]:
         attr=primitive["attributes"]
         normal=array(doc,data,attr["NORMAL"])
