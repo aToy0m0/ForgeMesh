@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from compare import world, project, compare
+from compare import world, project, compare, camera_axes
 from mesh import load, edit, save, array
 from fit import fit
 
@@ -15,6 +15,12 @@ with tempfile.TemporaryDirectory() as tmp:
     source = folder / "base.glb"
     subprocess.run([root/"forge.exe", root/"probe.json", source], check=True, stdout=subprocess.PIPE)
     doc,data = load(source)
+    overhead=dict(eye="y",origin=[150,150],px_per_unit=[186,242])
+    assert np.array_equal(camera_axes(overhead),[[0,0,-1],[1,0,0],[0,1,0]])
+    plan=project(list(world(doc,data)),overhead,(300,300))[0]
+    rotated=project(list(world(doc,data)),dict(overhead,up="z",px_per_unit=[242,186]),
+                    (300,300))[0]
+    assert np.array_equal(np.rot90(plan,-1),rotated)
     view = dict(eye="z", origin=[160,210], px_per_unit=280, mask="mask.png")
     target = [(i,v*[.85,1,1],idx) for i,v,idx in world(doc,data)]
     ids,_ = project(target,view,(320,240))
