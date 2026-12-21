@@ -28,6 +28,14 @@ call .venv\Scripts\activate.bat
 python -m pip install -r requirements.txt
 ```
 
+1回で組み立て、検査、3D表示、UE向けの固定・可動両形式の出力まで試すには、次のコマンドで作った `workshop/review.html` を開きます。
+
+```bat
+python project.py workshop --lamp --axes --language ja
+```
+
+### 工程を個別に実行する
+
 [2軸の作業灯](../../lamp.py) を新しいフォルダーに生成します。各動作は両端と途中の23点で検査します。
 
 ```bat

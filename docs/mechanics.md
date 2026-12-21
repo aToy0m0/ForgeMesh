@@ -91,3 +91,17 @@ python swept.py demo/assembly/model.glb --checks demo/checks.json --mm 0.05 --de
 - `contacts` reports a pair, a path fraction from 0 to 1 and the measured gap when it falls within the threshold plus a 0.0001 mm numerical margin. Each pair has one witness. It may occur after contact began.
 - `unresolved` gives the first uncertain interval and count per pair at the depth limit. A nonempty list in either category produces exit code 1. Increasing `--depth` within 0–20 can significantly increase runtime.
 - This is a numerical check of inter-group clearance along the specified curves. The ordinary sample checks still handle upper mounting gaps, stroke limits and floor contact. The result does not cover arbitrary joint combinations or subsequent edits in the engine.
+
+## Rebuild from an agent
+
+```bat
+python project.py workshop --lamp --axes
+python project.py revision --recipe workshop/recipe.json --checks workshop/checks.json --name Lamp --steps 24 --clearance 0.05
+```
+
+The first command creates an editable recipe and checks. Skip it if you already built the workshop in the README. After each edit, choose a fresh output directory.
+
+- Exit code 0 and a true `ok` field indicate success. Inspect `summary.json`, `review.html`, `assembly/model.glb`, `SM_Lamp.glb`, `static-audit.json` and `rig/rig.json`.
+- Add `--clearance` to check between poses on named paths. Add `--axes` to include trials up to each positive and negative joint limit and reject failed samples. Run `present.py` separately to inspect failing poses.
+- Add `--views` and optionally `--sheet` to include [reference alignment](guide.md) in `alignment.html`. The score is informational.
+- On a failed check, read exit code 1 and the JSON fields `stage` and `report`, or `error`. Output becomes visible only after all stages finish. Alongside channel and seam checks, the static audit rejects triangles with an altitude below 0.001 mm. This threshold does not measure wall thickness.
