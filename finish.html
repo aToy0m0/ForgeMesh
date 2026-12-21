@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>ForgeMesh • Finish</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#152936;--mint:#72ead4;--jade:#076963;--line:#d7e1e6;--muted:#526775}
+body{margin:0;color:var(--ink);background:#f8fafb;font:14px/1.5 system-ui,"Yu Gothic UI",sans-serif}
+button,select,input{font:inherit;color:inherit;accent-color:var(--jade);cursor:pointer}
+button,select{background:white;border:1px solid #c1cfd7;border-radius:7px;padding:7px 11px}
+button:hover{background:#e5f8f4;color:#18423d}button.active{background:#1c3945;border-color:#1c3945;color:white}
+button:disabled{cursor:default;opacity:.48}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #228e94;outline-offset:3px}
+header{height:63px;padding:0 22px;display:flex;align-items:center;gap:18px;background:#142533;color:white}
+b.brand{letter-spacing:-.05em;font-size:20px;font-weight:750;line-height:1}
+mark{display:inline-block;transform:skew(-23deg);background:linear-gradient(var(--mint) 0 21%,transparent 21% 37%,var(--mint) 37% 60%,transparent 60% 75%,var(--mint) 75%);width:24px;height:22px;clip-path:polygon(0 0,100% 0,100% 26%,74% 26%,74% 65%,33% 65%,33% 100%,0 100%);vertical-align:-3px;margin-right:10px}
+header span{font-size:14px;color:#d6e6ee;border-left:1px solid #49626f;padding-left:18px}
+header button{margin-left:auto;background:transparent;border-color:#6a8391;font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 342px;height:calc(100dvh - 63px)}
+#stage{position:relative;background:radial-gradient(ellipse at 38% 35%,#f9fbfc 0%,#e1e8ec 58%,#bccad3)}
+canvas{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+nav,#status,.toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+nav{position:absolute;top:16px;left:19px;right:19px}
+nav button,nav select{font-size:13px}
+nav select{margin-left:auto}
+#status{position:absolute;bottom:18px;left:20px;right:20px;justify-content:space-between;font-size:12px;color:#304753;pointer-events:none}
+#status span,.tag{background:#ffffffc9;border-radius:6px;padding:6px 10px}
+aside{overflow:auto;background:#f9fbfc;border-left:1px solid var(--line);padding:20px}
+h1{font-size:19px;letter-spacing:-.02em;margin:0;overflow-wrap:anywhere}
+h2{font-size:14px;margin:0}
+small,#msg{color:var(--muted);font-size:12px}
+section{border-top:1px solid var(--line);padding:15px 0;margin-top:13px}
+section+section{margin-top:0}
+.row,.field{display:flex;align-items:center;justify-content:space-between;gap:12px}
+select{max-width:100%;min-width:0}
+#slot{flex:1;font-weight:600}
+#color{width:46px;height:39px;border:0;border-radius:7px;background:white;padding:2px;box-shadow:0 0 0 1px #a7bac5}
+.field{margin-top:11px;font-size:13px}
+output{font-size:13px;font-variant-numeric:tabular-nums;color:var(--jade)}
+input[type=range]{display:block;width:100%;margin:6px 0 10px}
+#presets{display:grid;gap:6px;grid-template-columns:repeat(3,1fr);margin-top:10px}
+#presets button{padding:7px 2px 5px;font-size:12px}
+#presets i{display:block;width:29px;height:22px;margin:0 auto 3px;border-radius:8px 3px;box-shadow:inset 0 0 0 1px #0001}
+#reset,#restore,#open{font-size:12px;border:0;background:transparent;color:#245966;text-decoration:underline;padding:4px}
+#solo{margin:9px 0 0}
+#map{width:57%}
+.toolbar button{flex:1;padding:9px 5px;font-weight:600;font-size:13px}
+#glb{background:var(--jade);border-color:var(--jade);color:white}
+#glb:hover{background:#08504b}
+#msg{display:block;margin-top:8px}
+#failure{position:absolute;top:44%;left:10%;right:10%;background:white;color:#92321e;border-radius:7px;padding:16px}
+@media(max-width:790px){main{display:block;height:auto}#stage{height:58dvh;min-height:300px;position:sticky;top:0;z-index:1}aside{border-left:none;padding:14px 20px}nav{top:10px;left:10px;right:10px;gap:4px}nav button,nav select{font-size:12px;padding:6px 8px}#status{bottom:9px;left:10px;right:10px;font-size:11px}#help{display:none}header{height:55px;padding:0 14px;gap:12px}header span{padding-left:12px}body{font-size:14px}}
+</style>
+<header><b class="brand"><mark></mark>ForgeMesh</b><span data-t="finish"></span><button id="lang"></button></header>
+<main><div id="stage"><canvas id="view"></canvas>
+<nav><button id="home" data-t="home"></button><button id="front" data-t="front"></button><button id="side" data-t="side"></button>
+<button id="base" data-t="base" aria-pressed="false"></button><select id="studio" data-label="light"><option value="0" data-t="day"></option><option value="1" data-t="night"></option><option value="2" data-t="warm"></option></select></nav>
+<div id="status"><span id="help" data-t="help"></span><span id="stats"></span></div><div id="failure" role="alert" hidden></div></div>
+<aside>
+<h1 id="name"></h1><small id="meta"></small>
+<section><div class="row"><h2 data-t="slot"></h2><button id="reset" data-t="reset"></button></div>
+<div class="row"><input id="color" data-label="color" type="color"><select data-label="slot" id="slot"></select></div>
+<div class="row"><label><input type="checkbox" id="solo"> <span data-t="solo"></span></label><button id="restore" data-t="restore"></button></div>
+</section>
+<section><div class="row"><h2 data-t="presets"></h2><button id="open" data-t="open"></button><input type="file" id="file" accept=".json" hidden></div><div id="presets"></div></section>
+<section><div class="row"><label for="map" data-t="pattern"></label><select id="map"></select></div>
+<div id="ranges"></div></section>
+<div class="toolbar"><button id="recipe" data-t="recipe"></button><button id="glb" data-t="glb"></button></div>
+<small id="msg" role="status" data-t="note"></small>
+</aside></main>
+<script id="payload" type="application/json">__MODEL__</script>
+<script>__EDITOR__</script></html>

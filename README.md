@@ -8,7 +8,7 @@
 
 **A local modeling toolkit for mechanical assemblies.** Give an AI agent a recipe, a reference mask and a set of joint limits. Each build returns geometry you can inspect and measurements you can use to revise the design.
 
-[Build the lamp](#build-the-lamp)　·　[Mechanical modeling](docs/mechanics.md)　·　[Unreal Engine](docs/unreal.md)　·　[All guides](docs/index.md)
+[Build the lamp](#build-the-lamp)　·　[Materials](docs/finishes.md)　·　[Motion](docs/contact.md)　·　[Unreal Engine](docs/unreal.md)　·　[All guides](docs/index.md)
 
 | Model | Measure | Deliver |
 |---|---|---|
@@ -58,8 +58,22 @@ Open **`demo/review.html`**. Click the orange head, try the positive and negativ
 
 If a required check fails, `assemble.py` prints a JSON failure and leaves the requested output directory absent. Choose a fresh destination for each revision. For contact between samples, run the [additional clearance check](docs/mechanics.md#check-between-poses).
 
+## Finish a surface and check a moving joint
+
+![Enamel and bronze lamp housings with a frame from the motion test](docs/finishes.png)
+
+```bat
+python lamp_study.py study
+```
+
+Open **`study/finish.html`** to pick a material on the lamp. Try brushed steel, cast gunmetal or a worn bronze finish. Save the settings for the next build or download a textured GLB.
+
+In **`study/swing/review.html`**, scrub the same mechanism through a two-second swivel. The support plot tracks the mass center, estimated pressure center and slip at the base. The Unreal package keeps a key at each tested frame.
+
 ## Use the results
 
+- [Shape surface details](docs/finishes.md) using projected grooves, controlled normal splits and repeatable PBR textures.
+- [Test ground contact](docs/contact.md) with fixed feet, moving covers and a timed path.
 - [Build a mechanism](docs/mechanics.md) with parented joints, telescoping links and floor contact.
 - [Match a drawing](docs/guide.md) with an interactive split view, highlight excess geometry and edit a static GLB.
 - [Measure an insertion](docs/joints.md) between selected surfaces.

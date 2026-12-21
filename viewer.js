@@ -5,6 +5,10 @@ const canvas = el("canvas");
 const gl = canvas.getContext("webgl2", {antialias:true});
 const groups = [...new Set(model.parts.map(item => item.node))];
 const labels = {
+  timeline:["Timed motion","時間指定の動作"], footprint:["Floor contact · X ↑","接地と支持領域　X ↑"],
+  mass:["Mass center","重心投影"], pressure:["Pressure estimate","推定圧力中心"],
+  margin:["Margin","余裕"], drift:["Foot drift","接地中のずれ"],
+  estimate:["Point-mass estimate on level ground. Pressure excludes the two endpoints.","圧力中心は水平床での質点近似。両端のフレームは計算対象外です。"],
   heading:["Assembly inspection","組み付け確認"],
   pose:["Motion from rest","基準姿勢からの動作"],
   play:["Play","再生"], pause:["Stop","停止"], all:["All groups","すべての部品"],
@@ -27,7 +31,7 @@ const labels = {
 const cameras = {iso:[39,16],front:[0,0],left:[90,0],back:[180,0],right:[-90,0],top:[0,90]};
 let lang=model.lang, frame=model.rest, pose=0, step=0, solo=false, focus=-1, mode="iso", timer=0;
 let az=39, elevation=16, zoom=1, pan=[0,0], center=[0,0,0], spans=[1,1], radius=1, lo, hi;
-const text = key => labels[key][lang==="ja"?1:0];
+const text = key => labels[key==="pose" && model.bounds?"timeline":key][lang==="ja"?1:0];
 const fmt = x => x.toLocaleString("en-US");
 const selected = () => focus<0 ? null : model.nodes[focus];
 const value = () => model.poses[pose]?.frames[step] || model.rest;
@@ -62,7 +66,46 @@ function language(){
   el("group").value=focus;
   el("play").textContent=text(timer?"pause":"play");
 }
+let floorScale;
+function footprint(row){
+  el("support").hidden=!row;
+  if(!row)return;
+  const svg=el("floor");
+  svg.replaceChildren();
+  if(!floorScale){
+    const u=[Infinity,-Infinity],v=[Infinity,-Infinity];
+    for(const sample of model.poses[pose].frames){
+      for(const [x,y] of sample.balance.hull_cm){
+        u[0]=Math.min(u[0],x);u[1]=Math.max(u[1],x);
+        v[0]=Math.min(v[0],y);v[1]=Math.max(v[1],y);
+      }
+    }
+    const k=Math.min(112/Math.max(.001,u[1]-u[0]),236/Math.max(.001,v[1]-v[0]));
+    floorScale=([x,y])=>[130+k*(y-(v[0]+v[1])/2),68-k*(x-(u[0]+u[1])/2)];
+  }
+  function plot(name,attrs){
+    const node=document.createElementNS("http://www.w3.org/2000/svg",name);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
+    svg.append(node);
+  }
+  const shape=(path,fill,stroke)=>plot("polygon",{points:path.map(p=>floorScale(p).join(",")).join(" "),fill,stroke});
+  shape(row.hull_cm,"#d8e8e4","#568f86");
+  for(const patch of Object.values(row.patches_cm))shape(patch,"#a1cfc3","#235b51");
+  if(row.pressure){
+    const [x,y]=floorScale(row.pressure.xy_cm);
+    plot("rect",{x:x-5,y:y-5,width:10,height:10,fill:"#176b9c"});
+  }
+  const [cx,cy]=floorScale(row.center_cm);
+  plot("circle",{cx,cy,r:3.8,fill:"#a54323",stroke:"white"});
+  const pressure=row.pressure?row.pressure.margin_cm.toFixed(2):"—";
+  el("supportValues").textContent=[
+    row.contacts.join(" + "),
+    text("margin")+"   "+row.margin_cm.toFixed(2)+" / "+pressure+" cm",
+    text("drift")+"   "+Math.max(...Object.values(row.drift_mm)).toFixed(3)+" mm"
+  ].join("\n");
+}
 function messages(){
+  footprint(frame.balance);
   const bad=new Set(model.issues);
   const lines=model.issues.map(n=>text("shape")+"  "+n);
   for(const [a,b,volume] of frame.overlaps_mm3){
@@ -219,6 +262,15 @@ function fit(){
       ymin=Math.min(v2,ymin);ymax=Math.max(v2,ymax);
     }
   }
+  if(model.bounds&&!solo&&!spread){
+    [lo,hi]=model.bounds;
+    for(let i=0;i<8;i++){
+      const p=[0,1,2].map(j=>i&(1<<j)?hi[j]:lo[j]);
+      const u=dot(p,right),v=dot(p,up);
+      xmin=Math.min(u,xmin);xmax=Math.max(u,xmax);
+      ymin=Math.min(v,ymin);ymax=Math.max(v,ymax);
+    }
+  }
   spans=[xmax-xmin,ymax-ymin];
   radius=Math.hypot(...sub(hi,lo));
   center=add(add(scale(right,(xmin+xmax)/2),scale(up,(ymin+ymax)/2)),
@@ -370,7 +422,12 @@ function interactions(){
     const end=model.poses[pose].frames.length-1;
     if(step===end) go(0);
     el("play").textContent=text("pause");
-    timer=setInterval(()=>{go(step+1);if(step===end) stop()},Math.max(36,1500/end));
+    const rate=model.poses[pose].fps,from=step,start=performance.now();
+    timer=setInterval(()=>{
+      const next=rate?Math.floor((performance.now()-start)*rate/1000)+from:step+1;
+      if(next>step)go(Math.min(next,end));
+      if(step===end)stop();
+    },rate?1000/rate:Math.max(36,1500/end));
   };
   el("explode").oninput=()=>{
     spread=Number(el("explode").value)/100;

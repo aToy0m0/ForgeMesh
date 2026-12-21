@@ -209,6 +209,40 @@ class Assembly:
         self.block(name,mat,np.add(a,b)*.5,[width,depth,np.linalg.norm(np.subtract(b,a))],
                    bevel,corner,axes)
 
+    def groove(self, name, mat, path, normal, width, depth, lift=None, floor_ratio=.45):
+        """Cut a tapered panel seam through surface stations. Dimensions in cm.
+
+        The cut direction is opposite the supplied normal. The mouth has the
+        requested width at the path, with an overrun above it for booleans.
+        """
+        p = np.asarray(path, float)
+        lift = depth if lift is None else lift
+        if (p.ndim != 2 or p.shape[1:] != (3,) or len(p) < 2 or
+                not np.isfinite(p).all() or not np.isfinite([width,depth,lift]).all()
+                or min(width,depth,lift) <= 0 or not 0 < floor_ratio <= 1):
+            raise ValueError("invalid groove "+name)
+        n = unit(normal)
+        edges = np.diff(p, axis=0)
+        planar = edges - (edges @ n)[:, None]*n
+        length = np.linalg.norm(planar, axis=1)
+        if np.any(length < 1.e-7):
+            raise ValueError("collapsed groove segment "+name)
+        faces = np.cross(n, planar/length[:,None])
+        left = np.vstack([faces[:1], faces])
+        right = np.vstack([faces, faces[-1:]])
+        denom = 1 + np.sum(left*right, axis=1)
+        if np.any(denom < .08):
+            raise ValueError("folded groove "+name)
+        offsets = (left+right)/denom[:,None]*(width*.5)
+        flare = 1 + (1-floor_ratio)*lift/depth
+        loss = abs(np.sum(np.diff(offsets,axis=0)*planar,axis=1))*flare
+        if np.any(loss >= length**2):
+            raise ValueError("groove too wide for turn "+name)
+        foot, top = p-depth*n, p+lift*n
+        self.skin("CUT_"+name, mat, np.stack([
+            foot-floor_ratio*offsets, foot+floor_ratio*offsets,
+            top+flare*offsets, top-flare*offsets], axis=1), 18)
+
     def tube(self,name,mat,path,radius,bend,n=12,steps=6):
         """Solid round bar along a polyline with tangent circular bends."""
         p=np.asarray(path,float)

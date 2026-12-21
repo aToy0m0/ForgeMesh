@@ -32,6 +32,15 @@ with TemporaryDirectory() as tmp:
     floating=build(src,dest,dict(anchor="seat"),preview=False)
     assert not dest.exists() and floating["failures"]==["unmounted"]
     assert floating["bind"]["mounts"]["unmounted"]==["arm"]
+    for setting in [-1,181,{"unknown":17},{"seat":float("nan")},False]:
+        try:
+            build(src,dest,dict(normal_angle_degrees=setting),preview=False)
+            raise AssertionError("invalid normal angle")
+        except ValueError as error:
+            assert "normal angle" in str(error)
+            assert not dest.exists()
+    assert build(src,folder/"facets",dict(normal_angle_degrees={"seat":0}),
+                 preview=False)["ok"]
     assert attempt(-30)["ok"]
     assert set(f.name for f in dest.iterdir())=={"report.json","model.glb","pose_raise_arm.glb"}
     assert json.loads((dest/"report.json").read_text())["ok"]
