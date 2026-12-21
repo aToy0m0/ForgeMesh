@@ -95,6 +95,18 @@ def inspect_pose(bodies,tolerance_mm=1,ignore_static=None):
     return dict(overlaps_mm3=pairs,near_mm=near)
 
 
+def fraction(operations,t):
+    """Scale each local rotation and translation from the bind pose."""
+    check(np.isfinite(t) and 0<=t<=1,"expected a fraction from 0 to 1")
+    result=copy.deepcopy(operations)
+    for op in result.values():
+        if "angle" in op:
+            op["angle"]=float(op["angle"])*t
+        if "move" in op:
+            op["move"]=(vector(op["move"])*t).tolist()
+    return result
+
+
 class Rig:
     def __init__(self,source,inspect=True):
         self.doc,self.data=load(source)
@@ -180,6 +192,19 @@ class Rig:
         _,moved,static=self.pose(operations)
         return inspect_pose(moved,tolerance_mm,static)
 
+    def sweep(self,operations,steps,links=(),tolerance_mm=1):
+        """Test both endpoints and intermediate steps, not a continuous proof."""
+        check(isinstance(steps,int) and steps>0,"positive step count required")
+        results=[]
+        for k in range(steps+1):
+            op=fraction(operations,k/steps)
+            _,bodies,_=self.pose(op)
+            contact=inspect_pose(bodies,tolerance_mm)
+            contacts=check_attachments(bodies,links)
+            results.append(dict(step=k,fraction=k/steps,
+                                detached=[p for p in contacts if not p["within"]],**contact))
+        return results
+
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
@@ -188,7 +213,10 @@ if __name__=="__main__":
     parser.add_argument("--links",help="JSON array of [group, group, maximum gap in mm]")
     parser.add_argument("--out")
     parser.add_argument("--mm",type=float,default=1)
+    parser.add_argument("--steps",type=int,help="intervals to sample from rest to each pose")
     args=parser.parse_args()
+    if args.steps is not None and (not args.poses or args.steps<1):
+        parser.error("--steps needs --poses and a positive integer")
     rig=Rig(args.source)
     links=json.loads(Path(args.links).read_text(encoding="utf-8-sig")) if args.links else []
     result=dict(bind=rig.report(args.mm,links))
@@ -199,6 +227,8 @@ if __name__=="__main__":
             pair,bodies,_=rig.pose(op)
             result["poses"][key]=inspect_pose(bodies,args.mm)
             result["poses"][key]["attachments"]=check_attachments(bodies,links)
+            if args.steps:
+                result["poses"][key]["sweep"]=rig.sweep(op,args.steps,links,args.mm)
             if args.out:
                 save(Path(args.out)/(key+".glb"),*pair)
     print(json.dumps(result))
