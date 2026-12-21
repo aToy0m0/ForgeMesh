@@ -38,6 +38,7 @@ class Solids:
         self.inputs={}
         self.cuts={}
         self.inserts={}
+        self.masks={}
         self.names={}
         self.history=[]
         doc=self.doc
@@ -59,6 +60,7 @@ class Solids:
             self.inputs[name]=[]
             self.cuts[name]=[]
             self.inserts[name]=[]
+            self.masks[name]=[]
             for p in doc["meshes"][node["mesh"]]["primitives"]:
                 check("solids" in p.get("extras",{}),"missing component ids")
                 for part,_,_ in p["extras"]["solids"]:
@@ -70,6 +72,8 @@ class Solids:
             bucket=self.cuts if label.startswith(key+"_CUT_") else self.inputs
             if label.startswith(key+"_ADD_"):
                 bucket=self.inserts
+            if label.startswith(key+"_PAINT_"):
+                bucket=self.masks
             bucket[key].append(body)
         for name,items in self.inputs.items():
             shape=union(items)
@@ -78,6 +82,19 @@ class Solids:
             if self.inserts[name]:
                 shape=union([shape,*self.inserts[name]])
             assert_body(shape,name)
+            # Relabel only the surface inside each stencil. Rejoining the
+            # halves removes the shared interior without a raised decal.
+            for mask in sorted(self.masks[name],key=lambda m:self.labels[m.original_id()]):
+                inside,outside=shape.split(mask)
+                check(inside.status()==outside.status()==Error.NoError,"failed stencil "+name)
+                if inside.is_empty():
+                    continue
+                painted=inside.as_original(mask.original_id())
+                joined=painted if outside.is_empty() else outside+painted
+                assert_body(joined,name)
+                check(abs(joined.volume()-shape.volume())<max(1.e-14,shape.volume()*1.e-8),
+                      "stencil changed volume "+name)
+                shape=joined
             self.bodies[name]=shape
 
     def recess(self,name,other):
@@ -134,7 +151,7 @@ class Solids:
                 attrs=dict(POSITION=append_array(doc,binary,pos[unique],True),NORMAL=append_array(doc,binary,normals[unique]))
                 mesh["primitives"].append(dict(attributes=attrs,indices=append_array(doc,binary,index.astype("<u4")),
                                                material=int(material)))
-            sources=self.inputs[name]+self.inserts[name]+self.cuts[name]
+            sources=self.inputs[name]+self.inserts[name]+self.cuts[name]+self.masks[name]
             hidden=[self.labels[b.original_id()] for b in sources if b.original_id() not in visible]
             metrics[name]=dict(triangles=len(ix),volume_cm3=body.volume()*1e6,
                                components=len(body.decompose()),no_surviving_faces=sorted(hidden))
