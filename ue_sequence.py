@@ -1,10 +1,12 @@
 """Build a Level Sequence for an imported ue_rig.RigidSet in Unreal Editor."""
 
 
-def make_sequence(rig,pose,folder,name,fps=24):
+def make_sequence(rig,pose,folder,name,fps=None):
     """One constant transform key per checked sample. Never overwrite or save packages."""
     import unreal as ue
-    if not (isinstance(fps,int) and 1<=fps<=120):
+    if fps is None:
+        fps=rig.data.get("fps",24)
+    if not (type(fps) is int and 1<=fps<=120):
         raise ValueError("expected 1 to 120 frames per second")
     if not folder.startswith("/Game/") or not all(
             s and s.replace("_","").isalnum() for s in [name,*folder.split("/")[2:]]):

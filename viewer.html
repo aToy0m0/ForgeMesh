@@ -67,6 +67,11 @@ output,#stats,#travel{font-variant-numeric:tabular-nums}
  aside section{padding-bottom:15px}h1{font-size:17px;margin-bottom:6px}
 }
 @media(min-width:761px){.stage{position:sticky;top:0;height:calc(100dvh - 64px);align-self:start}aside{overflow:auto;max-height:calc(100dvh - 64px)}}
+#support svg{width:100%;display:block;background:#eff4f6;border-radius:5px;margin:9px 0}
+#supportValues{white-space:pre-line;font-variant-numeric:tabular-nums;line-height:1.6}
+#supportLegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px}
+#supportLegend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#a54323}
+#supportLegend span+span:before{background:#176b9c;border-radius:1px}
 </style>
 </head>
 <body>
@@ -89,6 +94,13 @@ output,#stats,#travel{font-variant-numeric:tabular-nums}
     <select id="pose"></select>
     <div class="row"><button id="play"></button><input type="range" id="time" min="0" value="0"><output id="progress"></output></div>
     <p class="note" id="travel" hidden></p>
+  </section>
+  <section id="support" hidden>
+    <label data-t="footprint"></label>
+    <svg viewBox="0 0 260 136" aria-hidden="true" id="floor"></svg>
+    <div id="supportLegend"><span data-t="mass"></span><span data-t="pressure"></span></div>
+    <div class="note" id="supportValues"></div>
+    <p class="note" data-t="estimate"></p>
   </section>
   <section id="pick">
     <label for="group" data-t="group"></label>

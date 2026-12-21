@@ -36,14 +36,18 @@ def packed(rig):
     return items,base64.b64encode(binary).decode("ascii")
 
 
+def frame_matrices(doc):
+    result=[None]*len(doc["nodes"])
+    for i,m in transforms(doc):
+        result[i]=m.T.ravel().tolist()
+    return result
+
+
 def frames(rig,ops,steps,links):
     samples=rig.sweep(ops,steps,links)
     for row in samples:
         (doc,_),_,_=rig.pose(fraction(ops,row["fraction"]))
-        matrices=[None]*len(doc["nodes"])
-        for i,m in transforms(doc):
-            matrices[i]=m.T.ravel().tolist()
-        row["matrices"]=matrices
+        row["matrices"]=frame_matrices(doc)
         del row["near_mm"]
     return samples
 
@@ -74,17 +78,22 @@ def present(source,destination,checks=None,steps=16,language="en",title=None,axe
     rig=Rig.from_checks(source,checks)
     links=checks.get("links",[])
     report=rig.report(1,links)
-    parts,data=packed(rig)
     poses=[dict(name=key,frames=frames(rig,ops,steps,links))
            for key,ops in checks.get("poses",{}).items()]
     for label,group,ops in axis_trials(checks,axes):
         poses.append(dict(name=label,joint=group,frames=frames(rig,ops,steps,links)))
     rest=poses[0]["frames"][0] if poses else frames(rig,{},1,links)[0]
+    return save_view(rig,destination,checks,language,title or source.stem,poses,rest,report)
+
+
+def save_view(rig,destination,checks,language,title,poses,rest,report,preview=None,bounds=None):
+    parts,data=packed(rig)
+    links=checks.get("links",[])
     image=io.BytesIO()
-    Scene(source).render(size=(800,720),ground=True,aa=1,rays=3).save(image,"PNG")
+    Scene(preview or (rig.doc,rig.data)).render(size=(800,720),ground=True,aa=1,rays=3).save(image,"PNG")
     issues=set(report["topology"])|set(report["enclosed_voids"])
     issues.update(n for n,c in rig.parts.items() if c!=1)
-    payload=dict(title=title or source.stem,lang=language,triangles=rig.count,
+    payload=dict(title=title,lang=language,bounds=bounds,triangles=rig.count,
                  nodes=[n["name"] for n in rig.doc["nodes"]],limits=checks.get("limits",{}),
                  links=links,sleeves=[s["sleeve"] for s in checks.get("struts",[])],
                  parts=parts,binary=data,poses=poses,rest=rest,issues=sorted(issues),
