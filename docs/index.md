@@ -6,6 +6,8 @@
 
 | Task | Guide |
 |---|---|
+| Cut a curved seam or edit a material in 3D | [Armor surfaces and metal finishes](finishes.md) |
+| Measure weight transfer and foot drift | [Contact, weight transfer and motion](contact.md) |
 | Shape an assembly and measure motion | [Mechanical assemblies](mechanics.md) |
 | Edit an existing GLB or compare a reference | [Modeling and comparison](guide.md) |
 | Check the path of an individual insertion | [Joint clearance and mounting](joints.md) |

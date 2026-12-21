@@ -14,6 +14,9 @@
 4. `compare.py` projects world-space triangles with a depth buffer from `surface.cpp`. Intersection over union (IoU) divides the shared foreground area by the total area covered by either mask. Grooves, color and shading inside the outline are invisible to this score.
 5. `studio.cpp` renders static views on the CPU. `present.py` embeds the actual triangles, sampled transforms and diagnostics into an offline viewer. `bake.py` and `rigid.py` prepare static and per-pivot files for [Unreal Engine](unreal.md).
 
+6. `finish.cpp` builds surface tiles. `alloy.py` embeds them in baked GLBs. The [material editor](finishes.md) keeps its own local copy of the original bake to avoid compounding edits.
+7. `balance.py` measures volume moments and a support polygon. `clip.py` checks a [time series](contact.md) and `rig_studio.py` replays the exported pivots, rotating the tangent frame with each part.
+
 ## Supported data
 
 Use trusted local files. The editor in `mesh.py` expects a GLB with one embedded buffer, tightly packed float32 positions and normals and indexed triangles. Skins, animation tracks, morph targets, compressed geometry and independent edits to shared meshes fall outside this workflow. Editing appends attributes and preserves the old binary payload. Start each revision from the original. Tapering adjusts normals for the slope. Edit before baking UVs and tangents.
