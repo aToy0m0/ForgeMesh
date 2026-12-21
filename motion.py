@@ -62,10 +62,18 @@ def check_attachments(bodies,links):
     for a,b,limit in links:
         check(a in bodies and b in bodies and a!=b,"invalid attachment")
         check(np.isfinite(limit) and limit>=0,"invalid gap limit")
-        # A capped minimum would understate large separations.
+        # Start at the requested tolerance or the AABB lower bound. Expand
+        # only when the kernel returns the search cap instead of a distance.
         box=np.array([bodies[k].bounding_box() for k in (a,b)])
-        radius=np.linalg.norm(box[:,3:].max(0)-box[:,:3].min(0))
-        gap=bodies[a].min_gap(bodies[b],float(radius))*1000
+        lower=np.maximum(0,box[:,:3].max(0)-box[:,3:].min(0))
+        radius=float(max(np.linalg.norm(lower),limit/1000)+1.e-5)
+        upper=float(np.linalg.norm(box[:,3:].max(0)-box[:,:3].min(0)))
+        while True:
+            value=bodies[a].min_gap(bodies[b],radius)
+            if value<radius or radius>=upper:
+                break
+            radius=min(radius*4,upper)
+        gap=value*1000
         result.append(dict(pair=[a,b],gap_mm=round(gap,6),limit_mm=limit,within=gap<=limit))
     return result
 
