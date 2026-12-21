@@ -26,3 +26,5 @@
 !/sections.h
 !/test_sections.py
 !/test_groups.py
+!/parts.py
+!/test_parts.py
