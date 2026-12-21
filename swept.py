@@ -17,6 +17,7 @@ PAD=1.e-7
 class Travel:
     """Bound the displacement of any point after stripping shared rigid transforms."""
     def __init__(self,rig,ops):
+        ops=rig.coupled_ops(ops)
         self.rig=rig
         self.angles={}
         self.shifts={}

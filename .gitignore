@@ -87,3 +87,4 @@
 !/test_alloy.py
 !/trace_path.py
 !/test_trace_path.py
+!/test_followers.py

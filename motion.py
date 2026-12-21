@@ -178,12 +178,12 @@ def enforce(limits,name,axis,angle,shift):
 class Rig:
     @classmethod
     def from_checks(cls,source,checks,inspect=True):
-        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground","anchor","normal_angle_degrees"},
+        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground","anchor","normal_angle_degrees","followers"},
               "unknown check specification")
         return cls(source,inspect,checks.get("limits"),checks.get("struts",()),
-                   checks.get("ground"),checks.get("anchor"))
+                   checks.get("ground"),checks.get("anchor"),checks.get("followers",{}))
 
-    def __init__(self,source,inspect=True,limits=None,struts=(),ground=None,anchor=None):
+    def __init__(self,source,inspect=True,limits=None,struts=(),ground=None,anchor=None,followers=None):
         self.doc,self.data=load(source)
         self.origins={}
         self.parents={}
@@ -217,6 +217,22 @@ class Rig:
                       and name not in self.driven and name not in (self.limits or {}),
                       "expected a unique driven leaf "+name)
                 self.driven[name]=(peer,axis,lo,hi)
+        self.followers={}
+        if followers is not None:
+            check(isinstance(followers,dict),"expected a follower map")
+            for name,item in followers.items():
+                check(name in self.parents and name not in self.driven and
+                      name not in (self.limits or {}),"invalid follower "+name)
+                check(isinstance(item,dict) and set(item)=={"source","axis","ratio"},
+                      "invalid follower settings for "+name)
+                master=item["source"]
+                check(isinstance(master,str) and master in (self.limits or {}) and
+                      self.limits[master][0]=="hinge",
+                      "a follower needs a declared hinge")
+                ratio=item["ratio"]
+                check(type(ratio) in (int,float) and np.isfinite(ratio) and ratio!=0,
+                      "invalid follower ratio")
+                self.followers[name]=(master,unit(vector(item["axis"])),ratio)
         self.order=sorted(self.parents,key=lambda name:name in self.driven)
         groups={}
         for i,v,idx,p,n in world(self.doc,self.data,True):
@@ -265,8 +281,21 @@ class Rig:
         angle=np.degrees(np.arctan2(axis@np.cross(bind,aim),bind@aim))
         return axis,angle,length
 
+    def coupled_ops(self,operations):
+        """Expand one-way local hinge ratios without modifying the input pose."""
+        if not self.followers:
+            return operations
+        check(not self.followers.keys() & operations.keys(),"cannot move a follower directly")
+        expanded=dict(operations)
+        for name,(master,axis,ratio) in self.followers.items():
+            op=operations.get(master,{})
+            sign=1 if unit(y_up(op.get("axis",[0,0,1]))) @ self.limits[master][1]>0 else -1
+            expanded[name]=dict(axis=axis.tolist(),angle=sign*ratio*float(op.get("angle",0)))
+        return expanded
+
     def placements(self,operations,travel=None,nodes=None):
         """Rest-to-world matrices before any common ground compensation."""
+        operations=self.coupled_ops(operations)
         matrices={}
         check(not set(operations)-set(self.parents),"unknown group")
         if self.ground is not None:
@@ -284,7 +313,7 @@ class Rig:
                 axis,angle,length=self._follow(name,matrices)
                 if travel is not None:
                     travel[name]=round(float(length),6)
-            elif self.limits is not None:
+            elif self.limits is not None and name not in self.followers:
                 enforce(self.limits,name,axis,angle,shift)
             local=np.eye(4)
             local[:3,:3]=rotation(axis,angle)
