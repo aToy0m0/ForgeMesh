@@ -9,6 +9,7 @@
 | Shape an assembly and measure motion | [Mechanical assemblies](mechanics.md) |
 | Edit an existing GLB or compare a reference | [Modeling and comparison](guide.md) |
 | Check the path of an individual insertion | [Joint clearance and mounting](joints.md) |
+| Locate overlaps, enclosed cavities or floating parts | [Measured sections and common failures](inspection.md) |
 | Choose between a static mesh and a moving rig | [Unreal Engine](unreal.md) |
 | Understand the file limits or run the tests | [Design and verification](design.md) |
 

@@ -63,7 +63,8 @@ def package(destination,*,recipe=None,checks=None,name="Assembly",steps=24,
                    ("invalid_normals","invalid_tangents","collapsed_uv","opposed_faces","thin_triangles"))
         if (broken or final.issues or final.inner or final.count!=assembly["bind"]["triangles"]
                 or sum(final.parts.values())!=stats["groups"]
-                or any(n["problem_edges"] or n["duplicate_faces"] for n in audit["nodes"].values())):
+                or any(n["problem_edges"] or n["pinched_vertices"] or n["duplicate_faces"]
+                       for n in audit["nodes"].values())):
             return dict(ok=False,stage="static",report=audit)
         record(folder/"static-audit.json",audit)
         stats["rig"]=export_rigid(source,folder/"rig",spec,steps)

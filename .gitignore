@@ -12,6 +12,8 @@
 !/docs/probe.png
 !/docs/lamp.png
 !/docs/lamp-views.png
+!/docs/sections.png
+!/docs/ja/sections.png
 !/forge.cpp
 !/surface.cpp
 !/build.cmd
@@ -73,3 +75,5 @@
 !/test_overlay.py
 !/project.py
 !/test_project.py
+!/slice_mesh.py
+!/test_slice_mesh.py
