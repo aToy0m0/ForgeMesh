@@ -3,7 +3,6 @@ import argparse
 import ctypes as ct
 import json
 from pathlib import Path
-from collections import Counter
 import numpy as np
 
 from mesh import load, check, native
@@ -38,19 +37,54 @@ def solids(doc,data):
         check(cursor==len(ix),"incomplete solid ranges")
 
 
+def connectivity(ix):
+    """Find bad edges and vertices with multiple closed fans after exact welding."""
+    a=ix.ravel().astype(np.int64,copy=False)
+    b=np.roll(ix,-1,axis=1).ravel()
+    size=int(a.max())+1
+    # Each directed edge must have one and only one reversed counterpart.
+    keys,first,counts=np.unique(a*size+b,return_index=True,return_counts=True)
+    reverse=b*size+a
+    pos=np.minimum(np.searchsorted(keys,reverse),len(keys)-1)
+    broken=(a==b)|(keys[pos]!=reverse)|(counts[pos]!=1)
+    pairs=np.stack([a[broken],b[broken]],axis=1)
+    edges=np.unique(np.sort(pairs,axis=1),axis=0)
+
+    # Walk around each vertex by crossing the outgoing edge and advancing
+    # one corner in the adjacent triangle. A closed fan forms one cycle.
+    # Skip vertices already reported as endpoints of bad edges.
+    skip=np.zeros(size,bool)
+    skip[edges]=True
+    twin=first[pos]
+    step=3*(twin//3)+(twin+1)%3
+    corners=np.arange(len(step))
+    step[skip[a]]=corners[skip[a]]
+    leader=corners
+    while True:
+        least=np.minimum(leader,leader[step])
+        if np.array_equal(least,leader):
+            break
+        leader=least
+        step=step[step]
+    fans=np.bincount(a[leader==corners],minlength=size)
+    return edges,np.flatnonzero((fans>1)&~skip)
+
+
 def topology(t,n):
     # Seam-split vertices have the same positions, independent normals.
     _,ids=np.unique(t.reshape(-1,3),axis=0,return_inverse=True)
     ix=ids.reshape(-1,3)
-    edges=Counter(zip(ix.ravel(),np.roll(ix,-1,axis=1).ravel()))
+    edges,pinched=connectivity(ix)
     a,b,c=t.transpose(1,0,2)
     face=np.cross(b-a,c-a)
     vol=np.sum(face*(a-a[0]))/6
     errors=[]
     if np.any(np.linalg.norm(face,axis=1)<1.e-13):
         errors.append("collapsed")
-    if any(v!=1 or edges[(b,a)]!=1 for (a,b),v in edges.items()):
+    if len(edges):
         errors.append("nonmanifold_or_boundary")
+    if len(pinched):
+        errors.append("nonmanifold_vertex")
     if vol<=0:
         errors.append("inverted_or_empty")
     if np.any(np.sum(face[:,None,:]*n,axis=2)<-1.e-11):
