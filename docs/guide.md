@@ -1,27 +1,27 @@
-# 造形と照合の手順
+**English** · [日本語](ja/guide.md)
 
-[一覧](index.md) / [設計](design.md)
+# Modeling and comparison
 
-## 1　断面から作る
+[Index](index.md) / [Design](design.md)
 
-[サンプル](../probe.json) の parts 配列で id を探します。各部品は局所 Z 軸のまわりに断面を並べた立体です。
+## 1　Generate a loft
 
-| フィールド | 内容 |
+Find a part by id in [probe.json](../probe.json). Successive rings form a solid around local Z.
+
+| Field | Meaning |
 |---|---|
-| id / material | 一意の部品名と登録済みの材質名。半角英数字と下線で1〜64文字 |
-| at | 右手系 Z 上、cm 単位での XYZ 位置 |
-| rings | 高さが増える順の [高さ, X半径, Y半径]。中心ずれ X, Y を末尾に追加可能 |
-| rotate | XYZ 順に適用する回転角。度単位、既定はゼロ |
-| segments | 周方向の分割数。3〜512、既定32 |
-| power | 1 は菱形、2 は楕円、4 以上は角丸矩形。最大16 |
+| id / material | Unique part name and existing material name. Use 1–64 ASCII letters, digits or underscores |
+| at | XYZ position in centimeters, right-handed Z up |
+| rings | Increasing [height, X radius, Y radius] values with optional trailing X and Y offsets |
+| rotate | XYZ rotations in degrees, applied in order. Defaults to zero |
+| segments | 3–512 samples per ring. Default 32 |
+| power | 1 for a diamond, 2 for an ellipse, 4 or more for rounded rectangles. Maximum 16 |
 
-端に近接した大小の断面を追加すると斜面を作れます。半径は 0.001 cm 以上とし、端部は自動で閉じます。材質は [サンプル](../probe.json) と同じ形式の不透明 PBR を指定します。生成すると部品は材質別にまとまり、GLB 内では単一の Model ノードになります。個々の部品を直す場合は生成元 JSON を使います。forge.exe は同名の出力を上書きします。
+Place narrower rings near the ends to form chamfers. Radii must be at least 0.001 cm. The generator caps both ends. Use opaque PBR materials following the sample. Export groups parts by material under one Model node. To change a generated part independently, edit the source JSON. forge.exe overwrites an existing output.
 
-## 2　既存 GLB を直す
+## 2　Edit a GLB
 
-`python mesh.py input.glb` が返す名前、最小座標、最大座標を確認します。値は GLB ノードのローカル座標で、通常は Y 上、メートル単位です。親や自身の変換前なので、シーンの見かけ寸法とは異なる場合があります。
-
-次の内容を edits.json に保存し、[README](../README.md) のサンプルで実行すると、上に行くほど幅が狭くなります。
+Run python mesh.py input.glb to inspect names and bounds. Local coordinates precede node transforms and can differ from scene dimensions. GLB usually uses meters and Y up. Save this taper as edits.json and try it on the [quick start](../README.md) model.
 
 ```json
 [{
@@ -34,11 +34,11 @@
 }]
 ```
 
-各節点は [位置, 倍率]。節点間は線形補間、範囲外は端の倍率を使います。断面変形、正の軸別拡縮、XYZ 回転（度）、平行移動の順です。支点の既定値は局所境界箱の中心です。1ノードにつき1操作を指定します。左右の部品は両方を列挙します。子ノードは追従しません。元の GLB を残して毎回別名で出力してください。
+Each knot is [position, multiplier]. Scale varies linearly between knots and stays constant beyond each end. Operations apply taper, positive scale, XYZ rotation in degrees and translation in that order. The default pivot is the local bounding box center. Provide one operation per node. Name both sides explicitly. Children do not follow vertex edits. Start each trial with the original GLB and a new output name.
 
-## 3　正投影図と比較する
+## 3　Compare silhouettes
 
-白を機体、黒を背景としたマスクを用意し、次の views.json と同じフォルダに置きます。カメラは指定した軸の正側または負側から原点を見ます。画像の左上を基準に、ワールド原点が映るピクセルを origin に指定します。画面上は Y 正方向です。
+Place white-on-black masks next to views.json. Each camera looks toward the origin from the specified axis. The origin is the pixel position of the world origin measured from the top left. Positive Y points up.
 
 ```json
 [
@@ -53,4 +53,4 @@ python fit.py probe.glb views.json fitted.glb
 python compare.py fitted.glb views.json after.png
 ```
 
-灰色は重なり、橙は余分な形、水色は不足です。clipped が true なら余白を増やし、同じ基準で両方を測り直します。extra_by_node はカメラから見える余分な画素の多い順です。欠けた領域は部品に自動帰属しません。既存の画像や GLB を出力先に指定すると比較・編集コマンドは停止します。preview.py は生成器専用で、同名 PNG を上書きします。
+Gray marks overlap, orange marks excess geometry and cyan marks missing coverage. If clipped is true, add margins and repeat both measurements with identical calibration. extra_by_node ranks visible parts by excess pixels. Missing areas have no assigned part. Editing and comparison commands refuse existing outputs. The generator-specific preview.py overwrites its PNG.
