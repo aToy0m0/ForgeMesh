@@ -73,3 +73,5 @@
 !/test_overlay.py
 !/project.py
 !/test_project.py
+!/slice_mesh.py
+!/test_slice_mesh.py
