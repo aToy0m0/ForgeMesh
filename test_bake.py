@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from bake import bake
 from parts import Assembly
-from mesh import load,save
+from mesh import load,save,array
 from solid import Solids
 from studio import Scene
 from motion import Rig
@@ -26,8 +26,18 @@ with TemporaryDirectory() as tmp:
     save(out/"pose.glb",*pair)
     report=bake(out/"pose.glb",out/"static.glb")
     assert report==dict(triangles=rig.count,sections=2)
-    doc,_=load(out/"static.glb")
+    doc,data=load(out/"static.glb")
     assert len(doc["meshes"])==len(doc["nodes"])==1
+    for primitive in doc["meshes"][0]["primitives"]:
+        attr=primitive["attributes"]
+        normal=array(doc,data,attr["NORMAL"])
+        tangent=array(doc,data,attr["TANGENT"])
+        assert np.allclose(np.linalg.norm(tangent[:,:3],axis=1),1)
+        assert np.max(np.abs((normal*tangent[:,:3]).sum(1)))<1.e-6
+        assert np.all(np.abs(tangent[:,3])==1)
+        uv=array(doc,data,attr["TEXCOORD_0"])
+        a,b,c=uv[array(doc,data,primitive["indices"]).reshape(-1,3)].transpose(1,0,2)
+        assert np.all(np.linalg.det(np.stack([b-a,c-a],axis=1))>0)
     before,after=Scene(pair),Scene(out/"static.glb")
     assert np.allclose(before.points.min(0),after.points.min(0))
     assert np.allclose(before.points.max(0),after.points.max(0))
