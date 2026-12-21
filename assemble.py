@@ -38,6 +38,8 @@ def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
             failures.append("disconnected")
         if any(not pair["within"] for pair in bind["attachments"]):
             failures.append("attachments")
+        if bind.get("mounts",{}).get("unmounted"):
+            failures.append("unmounted")
         hidden=[name for g in groups.values() for name in g["no_surviving_faces"]]
         if strict and hidden:
             failures.append("no_surviving_faces")

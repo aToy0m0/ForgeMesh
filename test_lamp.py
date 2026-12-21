@@ -15,6 +15,9 @@ with TemporaryDirectory() as tmp:
     result=build(folder/"lamp.json",out,checks,steps=4,strict=True,preview=False)
     assert result["ok"] and len(result["poses"])==3
     assert result["bind"]["triangles"]>10000
+    assert result["bind"]["mounts"]["via"]=={"Base":None,"Yoke":"Base","Head":"Yoke"}
+    missing=checks["links"][1:]
+    assert Rig.from_checks(out/"model.glb",checks).check_step({},0,missing)["unmounted"]==["Head","Yoke"]
     rig=Rig.from_checks(out/"model.glb",checks)
     for yaw in [-75,0,75]:
         for tilt in [-36,0,34]:

@@ -19,6 +19,7 @@ const labels = {
   still:["Checked the saved geometry at rest.","基準姿勢の保存形状を検査しています。"],
   offline:["WebGL 2 is unavailable. Showing a still render.","WebGL 2 が利用できないため静止画を表示しています。"],
   support:["Root offset","接地補正"], conflict:["Overlap","めり込み"], gap:["Gap","すき間"], shape:["Shell","形状"],
+  unmounted:["No path to anchor","基準部品に未接続"],
   mates:["Interface gaps · mm","接続部のすき間 · mm"]
 };
 const cameras = {iso:[39,16],front:[0,0],left:[90,0],back:[180,0],right:[-90,0],top:[0,90]};
@@ -65,6 +66,10 @@ function messages(){
   for(const [a,b,volume] of frame.overlaps_mm3){
     bad.add(a); bad.add(b);
     lines.push(text("conflict")+"  "+a+" / "+b+"  "+volume+" mm³");
+  }
+  for(const n of frame.unmounted||[]){
+    bad.add(n);
+    lines.push(text("unmounted")+"  "+n);
   }
   for(const {pair,gap_mm} of frame.detached){
     pair.forEach(n=>bad.add(n));
