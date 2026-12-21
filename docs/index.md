@@ -1,6 +1,9 @@
-# ドキュメント
+**English** · [日本語](ja/index.md)
 
-- [起動とサンプル](../README.md)
-- [造形、部品編集、原画との比較](guide.md)
-- [構成、制限、検証、開発フロー](design.md)
-- [構成図を表示](pipeline.png) / [編集用の原図](pipeline.drawio)
+# Documentation
+
+- [Build and quick start](../README.md)
+- [Modeling, editing and reference matching](guide.md)
+- [Joint clearance and mounting](joints.md)
+- [Design, limitations and tests](design.md)
+- [Pipeline diagram](pipeline.png) / [Editable source](pipeline.drawio)
