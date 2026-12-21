@@ -147,8 +147,17 @@ if __name__=="__main__":
     parser.add_argument("--rays",type=int,default=4)
     parser.add_argument("--aa",type=int,default=1)
     parser.add_argument("--ground",action="store_true")
+    parser.add_argument("--pose",help="pose name for a rigid directory")
+    parser.add_argument("--step",type=int,default=-1,help="sample index (-1 is the last)")
     options=vars(parser.parse_args())
-    scene=Scene(options.pop("source"))
+    source=Path(options.pop("source"))
+    pose,step=options.pop("pose"),options.pop("step")
+    if source.is_dir():
+        from rig_studio import RigScene
+        scene=RigScene(source).seek(pose,step)
+    else:
+        check(pose is None and step==-1,"expected a rigid directory for pose controls")
+        scene=Scene(source)
     out=options.pop("output")
     with Path(out).open("xb") as stream:
         scene.render(**options).save(stream,format="PNG")
