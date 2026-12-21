@@ -48,7 +48,7 @@ Open **`demo/review.html`**. Click the orange head, try the positive and negativ
 | `demo/assembly/pose_Focus.glb` | A static snapshot of the downward tilt |
 | `demo/assembly/preview.png` | A CPU render of the neutral assembly |
 
-If a required check fails, `assemble.py` prints a JSON failure and leaves the requested output directory absent. Choose a fresh destination for each revision. Sampled checks can miss collisions between steps.
+If a required check fails, `assemble.py` prints a JSON failure and leaves the requested output directory absent. Choose a fresh destination for each revision. For contact between samples, run the [additional clearance check](docs/mechanics.md#check-between-poses).
 
 ## Use the results
 

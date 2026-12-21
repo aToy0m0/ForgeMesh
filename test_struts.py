@@ -4,6 +4,7 @@ import numpy as np
 from motion import Rig,inspect_pose,world
 from parts import Assembly
 from solid import Solids
+from swept import trace
 
 a=Assembly()
 a.material("alloy","918874")
@@ -24,6 +25,7 @@ with TemporaryDirectory() as tmp:
     travel={}
     pair,bodies,_=r.pose(dict(slide=dict(move=[0,0,4])),travel)
     assert not inspect_pose(bodies)["overlaps_mm3"]
+    assert trace(r,{"slide":{"move":[0,0,4]}})["ok"]
     length=np.sqrt(116)
     assert np.isclose(travel["sleeve"],length)
     for i,v,ix in world(*pair):
