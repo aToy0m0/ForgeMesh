@@ -115,8 +115,36 @@ def fraction(operations,t):
     return result
 
 
+def joint_limits(spec,groups):
+    """One fixed local axis per hinge or slide. Unlisted groups stay fixed."""
+    check(isinstance(spec,dict) and set(spec)<=set(groups),"unknown joint")
+    result={}
+    for name,item in spec.items():
+        check(set(item)=={"type","axis","range"} and item["type"] in ("hinge","slide"),
+              "invalid joint "+name)
+        bounds=np.asarray(item["range"],float)
+        check(bounds.shape==(2,) and np.isfinite(bounds).all() and bounds[0]<=0<=bounds[1],
+              "range must include the bind pose for "+name)
+        result[name]=item["type"],unit(y_up(item["axis"])),bounds
+    return result
+
+
+def enforce(limits,name,axis,angle,shift):
+    if angle==0 and not shift.any():
+        return
+    check(name in limits,"fixed joint "+name)
+    kind,d,bounds=limits[name]
+    if kind=="hinge":
+        check(not shift.any() and abs(axis@d)>1-1.e-10,"off-axis hinge "+name)
+        value=angle if axis@d>0 else -angle
+    else:
+        value=shift@d*100
+        check(angle==0 and np.linalg.norm(shift*100-value*d)<1.e-8,"off-axis slide "+name)
+    check(bounds[0]-1.e-8<=value<=bounds[1]+1.e-8,"outside joint range "+name)
+
+
 class Rig:
-    def __init__(self,source,inspect=True):
+    def __init__(self,source,inspect=True,limits=None):
         self.doc,self.data=load(source)
         self.origins={}
         self.parents={}
@@ -137,6 +165,7 @@ class Rig:
                 visit(child,name)
         for i in self.doc["scenes"][0]["nodes"]:
             visit(i,None)
+        self.limits=None if limits is None else joint_limits(limits,self.parents)
         groups={}
         for i,v,idx,p,n in world(self.doc,self.data,True):
             ix=idx.reshape(-1,3)
@@ -171,6 +200,8 @@ class Rig:
             angle=float(op.get("angle",0))
             check(np.isfinite(angle),"invalid angle")
             shift=y_up(op.get("move",[0,0,0]))/100
+            if self.limits is not None:
+                enforce(self.limits,name,axis,angle,shift)
             local=np.eye(4)
             local[:3,:3]=rotation(axis,angle)
             pivot=self.origins[name]
@@ -219,13 +250,15 @@ if __name__=="__main__":
     parser.add_argument("source")
     parser.add_argument("--poses")
     parser.add_argument("--links",help="JSON array of [group, group, maximum gap in mm]")
+    parser.add_argument("--limits",help="JSON object of local hinges and linear slides")
     parser.add_argument("--out")
     parser.add_argument("--mm",type=float,default=1)
     parser.add_argument("--steps",type=int,help="intervals to sample from rest to each pose")
     args=parser.parse_args()
     if args.steps is not None and (not args.poses or args.steps<1):
         parser.error("--steps needs --poses and a positive integer")
-    rig=Rig(args.source)
+    limits=json.loads(Path(args.limits).read_text(encoding="utf-8-sig")) if args.limits else None
+    rig=Rig(args.source,limits=limits)
     links=json.loads(Path(args.links).read_text(encoding="utf-8-sig")) if args.links else []
     result=dict(bind=rig.report(args.mm,links))
     if args.poses:
