@@ -13,7 +13,8 @@ native.raster.argtypes = [ct.c_int,ct.c_int,ct.c_int,f32,
 native.raster.restype = None
 
 
-def world(doc,data,attributes=False):
+def transforms(doc):
+    """Walk scene nodes in parent-first order with their world transforms."""
     def walk(i,parent,seen):
         check(i not in seen,"cyclic hierarchy")
         node = doc["nodes"][i]
@@ -26,6 +27,16 @@ def world(doc,data,attributes=False):
             m[:3,:3] = (np.eye(3)+2*w*r+2*r@r) @ np.diag(node.get("scale",[1]*3))
             m[:3,3] = node.get("translation",[0]*3)
         m = parent @ m
+        yield i,m
+        for child in node.get("children",[]):
+            yield from walk(child,m,seen|{i})
+    for root in doc["scenes"][doc.get("scene",0)]["nodes"]:
+        yield from walk(root,np.eye(4),set())
+
+
+def world(doc,data,attributes=False):
+    for i,m in transforms(doc):
+        node=doc["nodes"][i]
         if "mesh" in node:
             mesh = doc["meshes"][node["mesh"]]
             for p,v in zip(mesh["primitives"],positions(doc,data,mesh)):
@@ -42,10 +53,6 @@ def world(doc,data,attributes=False):
                     yield (*result,p,transformed/length)
                 else:
                     yield result
-        for child in node.get("children",[]):
-            yield from walk(child,m,seen|{i})
-    for root in doc["scenes"][doc.get("scene",0)]["nodes"]:
-        yield from walk(root,np.eye(4),set())
 
 
 def camera_axes(view):
