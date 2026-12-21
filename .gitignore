@@ -88,3 +88,5 @@
 !/trace_path.py
 !/test_trace_path.py
 !/test_followers.py
+!/clip.py
+!/test_clip.py
