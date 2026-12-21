@@ -1,36 +1,38 @@
+**English** · [日本語](docs/ja/README.md)
+
 <div align="center">
 
 # ForgeMesh
 
-**形をつくる。輪郭で測る。部品を直す。**
+**Shape a part. Measure the silhouette. Check the joint.**
 
 `C++20`　·　`Python`　·　`Windows x64`　·　`glTF 2.0`
 
-[はじめる](#quick-start)　 /　 [操作ガイド](docs/guide.md)　 /　 [設計と検証](docs/design.md)
+[Quick start](#quick-start)　 /　 [Modeling](docs/guide.md)　 /　 [Joint clearance](docs/joints.md)　 /　 [Design](docs/design.md)
 
-<img src="docs/pipeline.png" width="880" alt="入力、造形、輪郭の測定、出力の流れ">
+<img src="docs/pipeline.png" width="880" alt="JSON and GLB inputs flow through modeling, silhouette measurement and export">
 
 </div>
 
-ForgeMesh は、AIエージェントと人が JSON を介してメカの形状を調整するローカルツールです。断面から装甲を起こし、既存の静的 GLB を部品名で編集できます。正投影の原画から作ったマスクがあれば、形がはみ出す場所と足りない場所を色分けし、次に調整する部品を絞れます。
+ForgeMesh gives artists and AI agents a local workflow for hard-surface models. Describe cross sections in JSON, edit named parts in a static GLB, and compare the result with calibrated orthographic masks. For an articulated assembly, sample a hinge or slide and find the parts that come too close.
 
 <table>
 <tr>
-<td width="54%"><img src="docs/probe.png" alt="付属サンプルを再読込した斜め、正面、側面、上面の4方向プレビュー"></td>
+<td width="54%"><img src="docs/probe.png" alt="Four rendered views of the bundled probe"></td>
 <td>
 
 ### PROBE / 01
 
-付属の [設計データ](probe.json) から生成した静的モデル。
+Built from the included [model definition](probe.json).
 
-| 指標 | 値 |
+| Metric | Value |
 |---|---:|
-| 部品数 | 18 |
-| 材質 | 4 |
-| 三角形 | 4,608 |
-| 高さ | 66 cm |
+| Parts | 18 |
+| Materials | 4 |
+| Triangles | 4,608 |
+| Height | 66 cm |
 
-青いセンサーの形を変えるには、`sensor` の `rings` を変更して再生成します。
+Try changing the last ring of the cyan sensor and rebuilding the model.
 
 </td>
 </tr>
@@ -38,7 +40,7 @@ ForgeMesh は、AIエージェントと人が JSON を介してメカの形状�
 
 ## Quick start
 
-Visual Studio の **x64 Native Tools Command Prompt** で、RapidJSON 1.1 のヘッダーを指定します。プレビューと既存モデルの編集には Python 3.12、NumPy、Pillow を使います。
+Open the **x64 Native Tools Command Prompt** for Visual Studio 2022. Set the include path to the directory containing the RapidJSON 1.1 headers under `rapidjson/`. For editing and previews, use Python 3.12 with NumPy and Pillow.
 
 ```bat
 set "RAPIDJSON_INCLUDE=path\to\include"
@@ -48,18 +50,19 @@ forge.exe probe.json probe.glb
 python preview.py probe.glb
 ```
 
-生成した `probe.glb` を Unreal Engine のコンテンツブラウザへインポートできます。生成にエディタの起動や AI サービスの認証は不要です。
+Open the generated PNG or import the GLB through the Unreal Engine Content Browser. Generation runs locally without an editor or an AI service.
 
 ## Tools
 
-| 目的 | コマンド |
+| Task | Command |
 |---|---|
-| 断面定義を検査 | `forge.exe probe.json` |
-| 部品名と範囲を取得 | `python mesh.py probe.glb` |
-| 名前を指定して変形 | `python mesh.py probe.glb edits.json result.glb` |
-| 原画と比較 | `python compare.py result.glb views.json diff.png` |
-| 幅と奥行きを推定 | `python fit.py result.glb views.json fitted.glb` |
+| Validate a loft | `forge.exe probe.json` |
+| List mesh names and bounds | `python mesh.py probe.glb` |
+| Edit named parts | `python mesh.py probe.glb edits.json result.glb` |
+| Measure silhouette errors | `python compare.py result.glb views.json diff.png` |
+| Estimate width and depth | `python fit.py result.glb views.json fitted.glb` |
+| Check an assembly | `python joints.py assembly.glb joints.json` |
 
-**対応範囲**　静的な三角形メッシュが対象です。輪郭評価にはカメラの向き、縮尺、基準点、二値マスクを指定します。リグ、アニメーション、写真からの自動復元には対応していません。
+**Scope**　Use static triangle meshes. Reference matching requires binary masks and camera calibration. Rigging, animation and automatic reconstruction from photographs are outside the current scope.
 
-[ドキュメント一覧](docs/index.md)　·　[依存ライブラリの表示](NOTICE.txt)
+[Documentation](docs/index.md)　·　[Third-party notice](NOTICE.txt)

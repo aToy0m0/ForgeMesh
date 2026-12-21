@@ -1,24 +1,27 @@
-# 設計と検証
+**English** · [日本語](ja/design.md)
 
-[一覧](index.md) / [操作](guide.md)
+# Design and verification
 
-![処理の流れ](pipeline.png)
+[Index](index.md) / [Modeling guide](guide.md)
 
-## データの流れ
+![Local processing pipeline](pipeline.png)
 
-- forge.cpp は RapidJSON を使って断面を読み、隣り合う輪郭を三角形で接続します。端面の頂点を分け、側面の法線を平均します。生成上限は入力8 MB、200万頂点です。
-- mesh.py は GLB のシーンとバッファを扱います。surface.cpp が断面倍率とその傾きから頂点と法線を更新します。変更した属性だけを追記し、元のバイナリ領域を残すため、反復保存で容量が増えます。
-- compare.py は階層変換を合成し、surface.cpp の深度バッファで見える部品を判定します。IoU は二つの輪郭内部の共通画素数を和集合の画素数で割った値です。テクスチャ、透明度、内部の溝や面の質は採点できません。
-- fit.py は上下方向を固定し、各水平軸を原点まわりで 75〜125% まで 1% 刻みで仮評価します。推定結果は親ノードの拡縮として保存します。円形断面も変形するので、必ず再投影し、機械的な接続や可動域を別途点検してください。
+## Data flow
 
-## 入力の条件
+- forge.cpp reads cross sections with RapidJSON and joins consecutive rings with triangles. Cap rims use separate vertices. Side normals average adjacent face normals. Input is limited to 8 MB and two million generated vertices.
+- mesh.py handles the GLB scene and buffers. surface.cpp evaluates the taper and adjusts normals for its slope. Edits append new attributes, preserving the original binary payload. Repeated exports from previous outputs increase file size.
+- compare.py composes node transforms and uses the depth buffer in surface.cpp to identify visible parts. Intersection over union (IoU) divides the number of overlapping foreground pixels by the number in either mask. It cannot judge internal grooves, materials or shading.
+- fit.py holds height fixed and estimates horizontal scale around the world origin, testing 75 through 125 percent in one percent increments. It writes a parent scale. This can distort round parts. Reproject the output and check assemblies separately.
+- joints.py samples rigid motion. clearance.cpp builds bounding volume hierarchies to prune triangle pairs before measuring surface separation. See [limitations](joints.md).
 
-信頼できるローカルファイルだけを使います。単一の埋め込みバッファ、密に格納された float32 の位置・法線、インデックス付き三角形が対象です。スキン、モーフ、アニメーション、圧縮メッシュ、共有メッシュの個別編集、接線の再生成は対象外です。生成器は UV を作成しません。エディタが必要な形式は静的 GLB に事前変換します。機密情報を含むファイルを公開リポジトリに入れないでください。
+## Input contract
 
-## 動作確認
+Use trusted local files, one embedded buffer, tightly packed float32 positions and normals, and indexed triangles. Skins, morph targets, animation, compressed geometry, per-instance edits to shared meshes and tangent regeneration are unsupported. The generator does not create UVs. Convert proprietary formats to static GLB first. Keep private assets outside this repository.
 
-ビルド後に python test.py と python test_views.py を実行します。前者は再生成、部品寸法、異常入力と既存出力の保護を、後者は合成した正投影マスクへの適合、変形後の法線、再読込、上書き拒否を確認します。実物の原画への忠実度を保証する試験ではありません。
+## Tests
 
-## ブランチ
+After building, run python test.py for generation, dimensions, rejection paths and output protection. Run python test_views.py for synthetic silhouette recovery, GLB reload, normals and overwrite refusal. Run python test_joints.py for analytic distances, brute-force comparisons and motion samples. These tests do not establish fidelity to a particular drawing.
 
-main は検証済みの版、develop は統合用です。機能は develop から feature/* に分け、テストを通してマージします。release/* で公開範囲と追跡ファイルだけのビルドを確認し main に取り込み、修正を develop に戻します。緊急修正は main から hotfix/* を作り、両方に反映します。
+## Branches
+
+Start feature/* from develop. Merge tested features back to develop. Use release/* to verify a clean build and review public files before merging into main. Synchronize fixes back to develop. Start urgent fixes on hotfix/* from main and integrate them into both branches.
