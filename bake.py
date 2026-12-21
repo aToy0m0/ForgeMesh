@@ -32,6 +32,10 @@ def box_uv(p,n,idx):
 
 def bake(source,output,name="Assembly"):
     scene,data=load(source)
+    return bake_scene(scene,data,output,name)
+
+
+def bake_scene(scene,data,output,name):
     check(scene["asset"].get("generator")=="ForgeMesh" and not scene.get("textures"),
           "expected a ForgeMesh file without textures")
     check(name and all(c.isalnum() or c=="_" for c in name),"invalid mesh name")
