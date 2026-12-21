@@ -49,3 +49,6 @@
 !/viewer.html
 !/viewer.js
 !/test_present.py
+!/rigid.py
+!/ue_rig.py
+!/test_rigid.py
