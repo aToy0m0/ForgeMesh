@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from compare import project, world
+from compare import camera_axes, project, world
 from mesh import load, save, check
 
 
@@ -15,7 +15,7 @@ def fit(source,config,output):
     summary=[]
     seen=set()
     for view in json.loads(Path(config).read_text(encoding="utf-8-sig")):
-        axis=2 if view["eye"].endswith("x") else 0
+        axis=int(np.argmax(np.abs(camera_axes(view)[0])))
         check(axis not in seen, "use one mask per horizontal dimension")
         seen.add(axis)
         mask=np.array(Image.open(Path(config).parent/view["mask"]).convert("L"))>127

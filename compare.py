@@ -48,15 +48,28 @@ def world(doc,data,attributes=False):
         yield from walk(root,np.eye(4),set())
 
 
+def camera_axes(view):
+    axes=dict(zip("xyz",np.eye(3)))
+    axes.update({"-"+k:-v for k,v in list(axes.items())})
+    direction=view["eye"]
+    vertical=view.get("up","-x" if direction in ("y","-y") else "y")
+    check(direction in axes and vertical in axes,"invalid view axis")
+    eye,up=axes[direction],axes[vertical]
+    check(up@eye==0,"view up must be perpendicular to eye")
+    return np.array([np.cross(up,eye),-up,eye])
+
+
 def project(parts,view,size):
     w,h = size
-    axes = {"x":[1,0,0],"-x":[-1,0,0],"z":[0,0,1],"-z":[0,0,-1]}
-    eye = axes[view["eye"]]
-    basis = np.array([np.cross([0,1,0],eye),[0,-1,0],eye]).T
+    basis=camera_axes(view).T
+    scale=np.asarray(view["px_per_unit"],float)
+    check(scale.shape in ((),(2,)) and np.isfinite(scale).all() and
+          (scale>0).all(),"expected a positive scale or [horizontal, vertical] pair")
+    scale=np.r_[np.broadcast_to(scale,(2,)),1.]
     depth = np.full((h,w),-np.inf,np.float32)
     ids = np.full((h,w),-1,np.int32)
     for i,v,idx in parts:
-        screen = (v @ basis)*view["px_per_unit"]+[*view["origin"],0]
+        screen = (v @ basis)*scale+[*view["origin"],0]
         screen = np.ascontiguousarray(screen,np.float32)
         check(np.isfinite(screen).all() and np.max(np.abs(screen))<1e8,"invalid projection")
         native.raster(w,h,idx.size//3,screen,idx,depth,ids,i)
