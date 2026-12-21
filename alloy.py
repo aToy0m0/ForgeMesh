@@ -4,6 +4,7 @@ import ctypes as ct
 from io import BytesIO
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from PIL import Image
@@ -99,10 +100,7 @@ def baked_slots(doc):
     return names,uv
 
 
-def finish(source,output,recipe,size=512,seed=17):
-    doc,raw = load(source)
-    names,uv = baked_slots(doc)
-    check(isinstance(recipe,dict) and recipe and set(recipe)<=set(names),"unknown or empty material set")
+def apply(doc,raw,uv,names,recipe,output,swatch):
     styles = {i:resolve(doc["materials"][i],recipe[n]) for i,n in enumerate(names) if n in recipe}
     maps = {}
     data = bytearray(raw)
@@ -115,13 +113,55 @@ def finish(source,output,recipe,size=512,seed=17):
         if key=="none":
             continue
         if key not in maps:
-            maps[key] = add_maps(doc,data,key,tile(key,size,seed))
+            maps[key] = add_maps(doc,data,key,swatch(key))
         index = maps[key]
         p.update(baseColorTexture=dict(index=index), metallicRoughnessTexture=dict(index=index+1))
         m["normalTexture"] = dict(index=index+2,scale=style["relief"])
         array(doc,data,uv[i])[:] *= style["repeat"]
     save(output,doc,data)
     return dict(materials=len(styles),patterns=list(maps),images=len(maps)*3)
+
+
+def finish(source,output,recipe,size=512,seed=17):
+    doc,raw = load(source)
+    names,uv = baked_slots(doc)
+    check(isinstance(recipe,dict) and recipe and set(recipe)<=set(names),"unknown or empty material set")
+    return apply(doc,raw,uv,names,recipe,output,lambda k:tile(k,size,seed))
+
+
+def finish_rig(source,output,recipe,size=512,seed=17):
+    """Apply a shared recipe to pivot-local meshes and keep the checked motion keys."""
+    from ue_rig import read_rig
+    source,output = Path(source),Path(output)
+    check(not output.exists(),"output directory already exists")
+    check(isinstance(recipe,dict) and recipe,"empty material set")
+    rig = read_rig(source)
+    cache = {}
+    def swatch(key):
+        if key not in cache:
+            cache[key] = tile(key,size,seed)
+        return cache[key]
+    found = set()
+    changed = 0
+    output.parent.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        stage = Path(tmp)/"rig"
+        stage.mkdir()
+        for i in range(len(rig["parts"])):
+            name = f"SM_Part_{i:04d}.glb"
+            doc,raw = load(source/name)
+            names,uv = baked_slots(doc)
+            common = set(names) & recipe.keys()
+            if common:
+                apply(doc,raw,uv,names,recipe,stage/name,swatch)
+                found.update(common)
+                changed += 1
+            else:
+                (stage/name).write_bytes((source/name).read_bytes())
+        check(found==set(recipe),"unknown material in rig recipe")
+        (stage/"rig.json").write_bytes((source/"rig.json").read_bytes())
+        stage.rename(output)
+    return dict(parts=len(rig["parts"]),changed=changed,materials=len(found),patterns=list(cache))
 
 
 if __name__=="__main__":
@@ -133,4 +173,5 @@ if __name__=="__main__":
     parser.add_argument("--seed",type=int,default=17)
     args = parser.parse_args()
     settings = json.loads(args.recipe.read_text(encoding="utf-8-sig"))
-    print(json.dumps(finish(args.source,args.output,settings,args.size,args.seed)))
+    run = finish_rig if Path(args.source).is_dir() else finish
+    print(json.dumps(run(args.source,args.output,settings,args.size,args.seed)))
