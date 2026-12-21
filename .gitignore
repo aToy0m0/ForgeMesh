@@ -20,3 +20,6 @@
 !/test_views.py
 !/fit.py
 !/compare.py
+!/clearance.cpp
+!/joints.py
+!/test_joints.py
