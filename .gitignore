@@ -34,3 +34,5 @@
 !/test_inspection.py
 !/solid.py
 !/test_solid.py
+!/motion.py
+!/test_motion.py

@@ -1,0 +1,31 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import numpy as np
+from motion import Rig,inspect_pose,save,world,load
+from parts import Assembly,X,Y,Z
+from solid import Solids
+
+a=Assembly()
+a.material("frame","848580")
+a.group("base")
+a.block("chassis","frame",[0,0,0],[12,4,4])
+a.group("crank",[3,0,4],"base")
+a.block("beam","frame",[8,0,4],[12,2,2])
+a.group("pin",[13,0,4],"crank")
+a.barrel("stub","frame",[13,1,4],[13,3,4],.5)
+with TemporaryDirectory() as tmp:
+    folder=Path(tmp)
+    a.export(folder/"raw")
+    Solids(folder/"raw.glb").write(folder/"part.glb")
+    rig=Rig(folder/"part.glb")
+    assert not rig.issues
+    assert not rig.report()["overlaps_mm3"]
+    pair,models,static=rig.pose({"crank":{"axis":[0,1,0],"angle":90}})
+    assert static=={"base"}
+    assert ["base","crank"]==inspect_pose(models)["overlaps_mm3"][0][:2]
+    save(folder/"posed.glb",*pair)
+    for i,v,ix in world(*load(folder/"posed.glb")):
+        name=rig.doc["nodes"][i]["name"]
+        ref=np.r_[v.min(0),v.max(0)]
+        assert np.allclose(models[name].bounding_box(),ref,atol=1e-6)
+print("PASS")
