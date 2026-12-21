@@ -69,3 +69,21 @@ python compare.py fitted.glb views.json after.png
 ```
 
 Gray marks overlap, orange marks excess geometry and cyan marks missing coverage. If clipped is true, add margins and repeat both measurements with identical calibration. extra_by_node ranks visible parts by excess pixels. Missing areas have no assigned part. Editing and comparison commands refuse existing outputs. The generator-specific preview.py overwrites its PNG.
+
+## 4　Inspect alignment by part
+
+Generate a local HTML report from the same views. By default it compares the foreground masks with shaded renders of the GLB.
+
+```bat
+python overlay.py probe.glb views.json masks.html
+```
+
+Drag the divider in Split mode. Use Blend to adjust opacity and Difference to show excess geometry in orange and missing regions in cyan. Pick a part in the list, or select it on the image in Blend or Difference mode. The highlight uses the visible pixels of the projected GLB.
+
+For a sheet with several views, add six integers such as `"panel":[40,10,500,460,30,10]` to every view. The first four give the left, top, width and height on the sheet. The last two place that rectangle at the specified left and top within the mask. Use pixels at the same scale in the sheet and mask. Pass a PNG or JPEG with `--sheet`.
+
+```bat
+python overlay.py probe.glb views.json aligned.html --sheet reference.png
+```
+
+**The full sheet is embedded.** Keep generated reports private when using private art. Only the camera and foreground masks affect the measurements. The drawing colors and slider position have no effect on the score.

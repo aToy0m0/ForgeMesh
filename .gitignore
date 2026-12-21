@@ -68,3 +68,6 @@
 !/requirements.txt
 !/swept.py
 !/test_swept.py
+!/overlay.py
+!/overlay.html
+!/test_overlay.py
