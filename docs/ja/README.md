@@ -63,6 +63,7 @@ python present.py demo/assembly/model.glb demo/review.html --checks demo/checks.
 - [機械の造形](mechanics.md)で関節、伸縮リンク、足裏の接地を設定します。
 - [原画との照合](guide.md)で原画と投影図をドラッグして比較し、はみ出した部品を特定します。
 - [組み付けの検査](joints.md)で差し込み経路と面の距離を調べます。
+- [断面の実例](inspection.md)でめり込み、密閉空洞、取付部の浮きを見分けます。
 - [UE連携](unreal.md)で静的メッシュや可動アクター、レベルシーケンスを作ります。
 - [設計とテスト](design.md)で制限や確認項目を調べます。
 
