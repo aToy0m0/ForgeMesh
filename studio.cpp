@@ -140,6 +140,24 @@ float rand01(uint32_t& state){
     state^=state<<13;state^=state>>17;state^=state<<5;
     return (state>>8)*(1.f/16777216);
 }
+// Reflected studio panels give polished curved edges a readable contour.
+P panels(P reflection,P right,P up,P view,float rough){
+    float x=reflection.dot(right),y=reflection.dot(up),z=reflection.dot(view);
+    float blur=.008f+rough*rough*.6f;
+    auto band=[blur](float d,float halfWidth){
+        float t=sat(.5f+(halfWidth-abs(d))/(2*blur));
+        return t*t*(3-2*t);
+    };
+    float front=band(z-.55f,.54f);
+    float left=band(x+.69f,.13f)*band(y-.16f,.87f)*front;
+    float center=band(x+.28f,.028f)*band(y,.81f)*front;
+    float side=band(x-.82f,.068f)*band(y-.12f,.74f)*front;
+    float sky=band(y-.73f,.21f);
+    float edge=band(z+.44f,.13f)*band(y-.2f,.79f);
+    float fill=.13f+.20f*sat(y+.5f)+.25f*band(y+.7f,.18f);
+    return P{1.f,1.f,1.f}*fill+P{1.f,.98f,.92f}*(2.9f*left+1.05f*center)+
+           P{.80f,.90f,1.f}*(2.3f*side+.95f*sky+1.3f*edge);
+}
 P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int rays,
         unsigned seed,float radius,bool floor,P background){
     P n=p.normal,v=cam.eye;
@@ -180,7 +198,13 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
     P spec=P{1,.91f,.8f}*(glint*sun*(.13f+.44f*shine))+
            P{.76f,.84f,1.f}*((strip*.7f+rim*.45f)*shine+fresnel*.11f);
     float strength=.64f+.6f*m.metal;
-    return (m.albedo*diffuse+spec*strength)*(.13f+.87f*ao)+m.glow;
+    float metal=sat(m.metal),gloss=sat(1.f-m.rough);
+    P white{1,1,1};
+    P response=m.albedo*(metal*.96f)+white*(.04f+.12f*fresnel);
+    P reflection=panels(reflect,right,up,v,m.rough)*response;
+    float polished=gloss*gloss*metal;
+    return (m.albedo*diffuse*(1.f-.72f*polished)+spec*strength+
+            reflection*(.035f+1.34f*polished))*(.13f+.87f*ao)+m.glow;
 }
 }
 extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,int count,
