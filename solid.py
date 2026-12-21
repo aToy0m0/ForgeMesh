@@ -119,6 +119,10 @@ class Solids:
         return report
 
     def write(self,path,crease=33):
+        angles = crease if isinstance(crease,dict) else dict.fromkeys(self.bodies,crease)
+        check(not (angles.keys() - self.bodies.keys()), "unknown normal angle group")
+        check(all(type(angle) in (int,float) and 0 <= angle <= 180
+                  for angle in angles.values()), "normal angle must be in [0, 180]")
         # Keep working coordinates in double precision until the final conversion.
         doc=self.doc
         doc["accessors"]=[]
@@ -132,7 +136,7 @@ class Solids:
             mesh=doc["meshes"][node["mesh"]]
             body=self.bodies[name].with_precision(1e-6).remove_degenerates().simplify(1e-6)
             assert_body(body,name)
-            out=body.calculate_normals(crease).to_mesh64()
+            out=body.calculate_normals(angles.get(name,33)).to_mesh64()
             v=out.vert_properties
             pos=(v[:,:3]-self.origins[name]).astype("<f4")
             normals=v[:,3:6].astype("<f4")

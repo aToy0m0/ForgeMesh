@@ -26,7 +26,7 @@ def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
         out=work/"result"
         out.mkdir()
         model=out/"model.glb"
-        groups=Solids(raw).write(model)
+        groups=Solids(raw).write(model,checks.get("normal_angle_degrees",33))
         rig=Rig.from_checks(model,checks)
         links=checks.get("links",[])
         bind=rig.report(1,links)

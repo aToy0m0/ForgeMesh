@@ -178,7 +178,7 @@ def enforce(limits,name,axis,angle,shift):
 class Rig:
     @classmethod
     def from_checks(cls,source,checks,inspect=True):
-        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground","anchor"},
+        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground","anchor","normal_angle_degrees"},
               "unknown check specification")
         return cls(source,inspect,checks.get("limits"),checks.get("struts",()),
                    checks.get("ground"),checks.get("anchor"))
