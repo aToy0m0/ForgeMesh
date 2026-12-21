@@ -1,10 +1,10 @@
 """Pinpoint surface problems after GLB export. Positions are author-space cm."""
 import argparse
 import json
-from collections import Counter
 
 import numpy as np
 from compare import world
+from inspect_mesh import connectivity
 from mesh import array,check,load
 
 
@@ -16,11 +16,10 @@ def edges(t):
     # Weld exact position seams without blending normals or merging close layers.
     v,ix=np.unique(t.reshape(-1,3),axis=0,return_inverse=True)
     ix=ix.reshape(-1,3)
-    pairs=Counter(zip(ix.ravel(),np.roll(ix,-1,axis=1).ravel()))
-    bad=[(a,b) for (a,b),n in pairs.items() if n!=1 or pairs[b,a]!=1]
-    unique=sorted(set((min(a,b),max(a,b)) for a,b in bad))
+    unique,pinched=connectivity(ix)
     faces=np.sort(ix,axis=1)
-    return dict(problem_edges=len(unique),edge_samples=[cm(v[[a,b]]) for a,b in unique[:8]],
+    return dict(problem_edges=len(unique),edge_samples=cm(v[unique[:8]]),
+                pinched_vertices=len(pinched),vertex_samples=cm(v[pinched[:8]]),
                 duplicate_faces=len(ix)-len(np.unique(faces,axis=0)))
 
 
