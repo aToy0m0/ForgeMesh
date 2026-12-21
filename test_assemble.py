@@ -24,6 +24,10 @@ with TemporaryDirectory() as tmp:
     assert not dest.exists() and invalid["failures"]==["pose_raise_arm"]
     bad=invalid["poses"]["raise_arm"]["violations"]
     assert len(bad)==1 and bad[0]["step"]==1
+    crossing=invalid["poses"]["raise_arm"]["transition"]
+    assert 0<crossing["failed"]["fraction"]-crossing["last_pass"]<.001
+    box=bad[0]["overlap_bounds"][0]
+    assert box["min_cm"][2]>=-1.00001 and box["max_cm"][2]<=1.00001
     assert attempt(-30)["ok"]
     assert set(f.name for f in dest.iterdir())=={"report.json","model.glb","pose_raise_arm.glb"}
     assert json.loads((dest/"report.json").read_text())["ok"]
