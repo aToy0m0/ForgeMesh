@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <filesystem>
 #include <iostream>
 #include <map>
 #include <set>
@@ -205,7 +206,7 @@ struct Glb {
         d["nodes"][nodeIndex].AddMember("mesh",index,a);
         return index;
     }
-    void save(const char* path){
+    void save(const filesystem::path& path){
         static_assert(sizeof(V)==12);
         d["buffers"][0].AddMember("byteLength",unsigned(bin.size()),a);
         string json=dump(d);
@@ -219,13 +220,13 @@ struct Glb {
         out.close();
     }
 };
-int main(int argc,char** argv){
+int wmain(int argc,wchar_t** argv){
     Doc result(rapidjson::kObjectType);
     auto& a=result.GetAllocator();
     string current;
     try{
         require(argc==2||argc==3,"usage: forge input.json [output.glb]");
-        ifstream in(argv[1],ios::binary|ios::ate);
+        ifstream in(filesystem::path(argv[1]),ios::binary|ios::ate);
         require(in.good()&&in.tellg()<=64000000,"cannot open input or exceeds 64 MB");
         in.seekg(0);
         string src((istreambuf_iterator<char>(in)),{});Doc j;
@@ -327,8 +328,8 @@ int main(int argc,char** argv){
             }
         }
         if(argc==3){
-            string out=argv[2];
-            require(out.ends_with(".glb")&&!string(argv[1]).ends_with(".glb"),"expected .json input and .glb output");
+            wstring out=argv[2];
+            require(out.ends_with(L".glb")&&!wstring(argv[1]).ends_with(L".glb"),"expected .json input and .glb output");
             glb.save(argv[2]);
         }
         result.AddMember("ok",true,a).AddMember("triangles",tris,a).AddMember("parts",stats,a);

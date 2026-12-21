@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 root = Path(__file__).resolve().parent
 scene = json.loads((root/"probe.json").read_text(encoding="utf-8-sig"))
 with TemporaryDirectory() as directory:
-    src = Path(directory)/"test.json"
+    src = Path(directory)/"試作 λ 01.json"
     dst = src.with_suffix(".glb")
 
     def run(valid=True):

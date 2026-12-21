@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 #include <array>
-#include <omp.h>
+#include <thread>
 using namespace std;
 namespace {
 constexpr float tau=6.283185307f;
@@ -220,23 +220,29 @@ extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,in
         }
         if(rays)tree.build(0,count);
         float radius=min(w,h)/scale*.13f;
-        #pragma omp parallel for schedule(dynamic,4) num_threads(threads)
-        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-            int j=y*w+x;
-            const auto& p=pixels[j];
-            P color=params[4];
-            if(p.index>=0){
-                color=shade(p,mats[p.index],cam,tree,rays,j+1,radius,false,color);
-            }else if(floor&&rays&&cam.eye.z>.01f){
-                P origin=cam.center+cam.right*((x+.5f-w*.5f)/scale)+cam.down*((y+.5f-h*.5f)/scale);
-                float depth=-origin.z/cam.eye.z;
-                if(abs(depth)<radius*16){
-                    Pixel ground{depth,origin+cam.eye*depth,{0,0,1},{0,0,1},0};
-                    color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color);
+        if(threads<1||threads>64)return 1;
+        // Each worker owns disjoint rows and shares the immutable ray tree.
+        auto shadeRows=[&](int start){
+            for(int y=start;y<h;y+=threads)for(int x=0;x<w;x++){
+                int j=y*w+x;
+                const auto& p=pixels[j];
+                P color=params[4];
+                if(p.index>=0){
+                    color=shade(p,mats[p.index],cam,tree,rays,j+1,radius,false,color);
+                }else if(floor&&rays&&cam.eye.z>.01f){
+                    P origin=cam.center+cam.right*((x+.5f-w*.5f)/scale)+cam.down*((y+.5f-h*.5f)/scale);
+                    float depth=-origin.z/cam.eye.z;
+                    if(abs(depth)<radius*16){
+                        Pixel ground{depth,origin+cam.eye*depth,{0,0,1},{0,0,1},0};
+                        color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color);
+                    }
                 }
+                output[j]=color;
             }
-            output[j]=color;
-        }
+        };
+        vector<jthread> workers;
+        for(int i=1;i<threads;i++)workers.emplace_back(shadeRows,i);
+        shadeRows(0);
         return 0;
     }catch(...){return 1;}
 }
