@@ -32,3 +32,5 @@
 !/studio.py
 !/inspect_mesh.py
 !/test_inspection.py
+!/solid.py
+!/test_solid.py
