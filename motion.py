@@ -243,20 +243,17 @@ class Rig:
         angle=np.degrees(np.arctan2(axis@np.cross(bind,aim),bind@aim))
         return axis,angle,length
 
-    def pose(self,operations,travel=None):
-        """Local right-handed Z-up axes, degrees and translations in cm."""
-        doc=copy.deepcopy(self.doc)
-        nodes={n["name"]:n for n in doc["nodes"]}
+    def placements(self,operations,travel=None,nodes=None):
+        """Rest-to-world matrices before any common ground compensation."""
         matrices={}
-        moved={}
-        static=set()
-        check(not set(operations)-set(nodes),"unknown group")
+        check(not set(operations)-set(self.parents),"unknown group")
+        if self.ground is not None:
+            check("move" not in operations.get(self.root,{}),"ground contact drives root translation")
         check(not set(operations).intersection(self.driven),"cannot move driven endpoints")
         for name in self.order:
             parent=self.parents[name]
             op=operations.get(name,{})
             check(not set(op)-{"axis","angle","move"},"unknown motion field")
-            node=nodes[name]
             axis=unit(y_up(op.get("axis",[0,0,1])))
             angle=float(op.get("angle",0))
             check(np.isfinite(angle),"invalid angle")
@@ -273,20 +270,31 @@ class Rig:
             local[:3,3]=pivot+shift-local[:3,:3]@pivot
             matrix=matrices.get(parent,np.eye(4))@local
             matrices[name]=matrix
-            if angle:
-                r=np.radians(angle)*.5
-                node["rotation"]=[*(axis*np.sin(r)),np.cos(r)]
-            if shift.any():
-                node["translation"]=(np.asarray(node["translation"])+shift).tolist()
-            if name in self.bodies:
-                if np.max(np.abs(matrix-np.eye(4)))<1e-12:
-                    moved[name]=self.bodies[name]
-                    static.add(name)
-                else:
-                    moved[name]=self.bodies[name].transform(matrix[:3].copy())
+            if nodes is not None:
+                node=nodes[name]
+                if angle:
+                    r=np.radians(angle)*.5
+                    node["rotation"]=[*(axis*np.sin(r)),np.cos(r)]
+                if shift.any():
+                    node["translation"]=(np.asarray(node["translation"])+shift).tolist()
+        return matrices
+
+    def pose(self,operations,travel=None):
+        """Local right-handed Z-up axes, degrees and translations in cm."""
+        doc=copy.deepcopy(self.doc)
+        nodes={n["name"]:n for n in doc["nodes"]}
+        matrices=self.placements(operations,travel,nodes)
+        moved={}
+        static=set()
+        for name,body in self.bodies.items():
+            matrix=matrices[name]
+            if np.max(np.abs(matrix-np.eye(4)))<1e-12:
+                moved[name]=body
+                static.add(name)
+            else:
+                moved[name]=body.transform(matrix[:3].copy())
         if self.ground is not None:
             root=nodes[self.root]
-            check("move" not in operations.get(self.root,{}),"ground contact drives root translation")
             low=min(moved[k].bounding_box()[1] for k in self.ground)
             for name,body in moved.items():
                 check(body.bounding_box()[1]>=low-1.e-6,"below support plane "+name)

@@ -73,3 +73,17 @@ python diagnose.py demo/assembly/model.glb --mm 0.001
 Use `present.py --axes` with the same checks to add individual joint trials. The viewer uses self-contained data and WebGL 2. It falls back to a still image if WebGL 2 is unavailable. Orange back faces in section mode are a display aid. No geometry is modified.
 
 The checks describe a visual model. They do not establish physical strength, mass balance, manufacturing tolerances or a collision-free continuum.
+
+## Check between poses
+
+A narrow stop can pass through a moving arm between two samples. After a successful assembly, run a separate check for pairwise clearance on each path from rest to a named pose.
+
+```bat
+python swept.py demo/assembly/model.glb --checks demo/checks.json --mm 0.05 --depth 14
+```
+
+`--mm` is the minimum distance between any two groups. Intentional surface contact will also be flagged. The checker compares the measured midpoint gap to a bound on movement over the interval. It removes shared parent motion, accounts for joint reach, slide travel and driven link rotation, then bisects intervals that remain uncertain.
+
+- `contacts` reports a pair, a path fraction from 0 to 1 and the measured gap when it falls within the threshold plus a 0.0001 mm numerical margin. Each pair has one witness. It may occur after contact began.
+- `unresolved` gives the first uncertain interval and count per pair at the depth limit. A nonempty list in either category produces exit code 1. Increasing `--depth` within 0–20 can significantly increase runtime.
+- This is a numerical check of inter-group clearance along the specified curves. The ordinary sample checks still handle upper mounting gaps, stroke limits and floor contact. The result does not cover arbitrary joint combinations or subsequent edits in the engine.

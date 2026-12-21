@@ -48,7 +48,7 @@ python present.py demo/assembly/model.glb demo/review.html --checks demo/checks.
 | `demo/assembly/pose_Focus.glb` | 下に向けた状態の静的メッシュ |
 | `demo/assembly/preview.png` | 基準姿勢のCPU描画 |
 
-必須検査に失敗すると `assemble.py` は原因をJSONで返し、指定した出力フォルダーを残しません。再試行は別の出力先にします。測定点の間にある干渉は見逃す可能性があります。
+必須検査に失敗すると `assemble.py` は原因をJSONで返し、指定した出力フォルダーを残しません。再試行は別の出力先にします。測定点の間だけで起こる接触は、別途 [部品間の追加検査](mechanics.md#姿勢と姿勢の間を確認する) で調べられます。
 
 ## 目的別のガイド
 
