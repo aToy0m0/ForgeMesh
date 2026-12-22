@@ -57,6 +57,16 @@ with TemporaryDirectory() as tmp:
     scores=report["views"][0]["parts"]
     assert scores["whole"]["iou"]==scores["lid"]["iou"]==1
     assert scores["shifted"]["iou"]==1/3 and scores["shifted"]["missing"]==200
+    assert scores["shifted"]["centered_iou"]==1 and scores["shifted"]["shift_px"]==[10,0]
+    assert scores["whole"]["shift_px"]==[0,0] and scores["whole"]["centered_iou"]==1
+    assert scores["plug"]["shift_px"] is None and scores["plug"]["centered_iou"] is None
+    moved=dict(evaluate(pixels,ids,{"lid":region("case_lid",2,29)},root))["lid"]
+    assert moved["shift_px"]==[-20,7] and moved["centered_iou"]==1
+    # A recentered frame that extends off the canvas must retain its full area.
+    edge=dict(evaluate(pixels,ids,{"ring":region("case_plate",0,0)},root))["ring"]
+    assert edge["shift_px"]==[-22,-22] and edge["centered_iou"]==0
+    off=dict(evaluate(pixels,ids,{"all":region("case_lid case_plate",0,0)},root))["all"]
+    assert off["shift_px"]==[-22,-22] and off["centered_iou"]==.25
     assert scores["plug"]["projected"]==scores["plug"]["iou"]==0
     assert np.array_equal(pixels,np.asarray(Image.open(root/"out"/"view-00.png")))
     assert json.loads((root/"out"/"scores.json").read_text())==report
