@@ -191,14 +191,16 @@ P panels(P reflection,P right,P up,P view,float rough){
            P{.80f,.90f,1.f}*(2.3f*side+.95f*sky+1.3f*edge);
 }
 P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int rays,
-        unsigned seed,float radius,bool floor,P background){
+        unsigned seed,float radius,bool floor,P background,bool softbox){
     P n=p.normal,v=cam.eye;
     P right=cam.right,up=cam.down*(-1.f);
     P key=(v*.86f+right*(-1.3f)+P{0,0,2.5f}+up*.35f).unit();
+    if(softbox)key=(v*1.4f-right*.92f+up*1.64f).unit();
     P cross=(abs(n.z)<.9f?P{0,0,1}:P{1,0,0}).cross(n).unit(),other=n.cross(cross);
     P offset=p.point+p.geometric*(radius*1.e-4f);
     int blocked=0,dark=0;
     float ndl=sat(n.dot(key));
+    float irradiance=0;
     if(rays){
         seed=(seed^61u)^(seed>>16);seed*=9u;seed^=seed>>4;seed*=0x27d4eb2du;seed^=seed>>15;
         float phase=rand01(seed)*tau;
@@ -208,7 +210,11 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
             float x=sqrtf(t)*cosf(theta),y=sqrtf(t)*sinf(theta);
             P l=cross*x+other*y+n*sqrtf(1-t);
             if(l.dot(p.geometric)>0&&tree.hit(Ray(offset,l,radius)))blocked++;
-            if(ndl>0||floor){
+            if(softbox){
+                P s=(key+(up*y+right*x)*.82f).unit();
+                if(s.dot(p.geometric)<=0||tree.hit(Ray(offset,s,radius*24)))dark++;
+                else irradiance+=sat(n.dot(s));
+            }else if(ndl>0||floor){
                 P s=(key+(up*x+right*y)*.26f).unit();
                 if(tree.hit(Ray(offset,s,radius*24)))dark++;
             }
@@ -235,13 +241,25 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
     P response=m.albedo*(metal*.96f)+white*(.04f+.12f*fresnel);
     P reflection=panels(reflect,right,up,v,m.rough)*response;
     float polished=gloss*gloss*metal;
+    if(softbox){
+        // Broad key plus frontal fill. Preserve low-contrast changes of plane in pale paint.
+        float light=rays?irradiance/rays:ndl;
+        P fill=P{.99f,.96f,.98f}*(.44f+.12f*n.z+.08f*sat(n.dot(v)));
+        diffuse=fill+P{1,.96f,.94f}*(.56f*light);
+        float sheen=gloss*gloss;
+        P glossColor=white*(1-metal)+m.albedo*metal;
+        P highlights=glossColor*(.22f*glint*sun+.095f*strip+.08f*rim)*sheen;
+        P reflected=reflection*(.024f+.86f*polished);
+        return (m.albedo*diffuse*(1-.63f*polished)+highlights+reflected)*(.19f+.81f*ao)+m.glow;
+    }
     return (m.albedo*diffuse*(1.f-.72f*polished)+spec*strength+
             reflection*(.035f+1.34f*polished))*(.13f+.87f*ao)+m.glow;
 }
 }
-extern "C" __declspec(dllexport) int studio_maps(const Tri* tris,const Color* mats,int count,
+extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
-    const Mapping* mappings,const Sample* atlas,int size,int layers){
+    const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting){
+    if(lighting!=0&&lighting!=1)return 1;
     if(mappings){
         if(!atlas||size<32||size>2048||(size&(size-1))||layers<1||layers>16)return 1;
         for(int i=0;i<count;i++){
@@ -271,13 +289,13 @@ extern "C" __declspec(dllexport) int studio_maps(const Tri* tris,const Color* ma
                     Color material=mats[p.index];
                     if(mappings&&mappings[p.index].tile>=0)
                         texture(p,material,mappings[p.index],atlas,size);
-                    color=shade(p,material,cam,tree,rays,j+1,radius,false,color);
+                    color=shade(p,material,cam,tree,rays,j+1,radius,false,color,lighting==1);
                 }else if(floor&&rays&&cam.eye.z>.01f){
                     P origin=cam.center+cam.right*((x+.5f-w*.5f)/scale)+cam.down*((y+.5f-h*.5f)/scale);
                     float depth=-origin.z/cam.eye.z;
                     if(abs(depth)<radius*16){
                         Pixel ground{depth,origin+cam.eye*depth,{0,0,1},{0,0,1},0};
-                        color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color);
+                        color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color,lighting==1);
                     }
                 }
                 output[j]=color;
@@ -288,6 +306,12 @@ extern "C" __declspec(dllexport) int studio_maps(const Tri* tris,const Color* ma
         shadeRows(0);
         return 0;
     }catch(...){return 1;}
+}
+extern "C" __declspec(dllexport) int studio_maps(const Tri* tris,const Color* mats,int count,
+    const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
+    const Mapping* mappings,const Sample* atlas,int size,int layers){
+    return studio_lit(tris,mats,count,params,scale,w,h,rays,floor,threads,output,
+                      mappings,atlas,size,layers,0);
 }
 extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output){
