@@ -6,6 +6,7 @@
 
 | Task | Guide |
 |---|---|
+| Map individual faces in front and profile views, then inspect the joint | [Astra 6.3 mecha skill and illustrated example](../.agents/skills/forgemesh-mecha/references/white-armor.md) |
 | Identify ridges and valleys, then compare a mounted plate | [Folded plates and visible surfaces](parts.md) |
 | Cut a curved seam or edit a material in 3D | [Armor surfaces and metal finishes](finishes.md) |
 | Measure weight transfer and foot drift | [Contact, weight transfer and motion](contact.md) |

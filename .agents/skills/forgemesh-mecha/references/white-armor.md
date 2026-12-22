@@ -14,6 +14,8 @@ Keep the original 1774 × 887 grid. Coordinates below start at the upper left. T
 
 Assign each face an ID. Record the corners in order, the shared edges, the neighboring face across each edge and which side of the edge turns away. Check corresponding heights and endpoints in the front and side views. A face can narrow to a line or disappear entirely. Mark unresolved edges as inferred.
 
+Before filling the faces, share a rotatable view of the vertices and edges. Orbit behind the shell to find any vertex sitting on the wrong plane. Return to the front and profile and check each closed boundary against the drawing. Use the face cutouts below when the adjoining planes are hard to separate.
+
 ![Five isolated face regions from the drawing and the corresponding visible surfaces on the model in profile and front views](faces.png)
 
 - **A and B** form the crown and narrow side. Follow the short top and two sloping edges of an open trapezoid. An arch occupies the long side. Keep that opening free of a horizontal seam.

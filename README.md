@@ -1,14 +1,35 @@
 **English**　/　[日本語](docs/ja/README.md)
 
-<div align="center">
-  <img src="docs/lamp.png" alt="ForgeMesh inspection lamp with separate head, rotating yoke and base" width="100%">
-</div>
-
 # ForgeMesh
 
-**A local modeling toolkit for mechanical assemblies.** Give an AI agent a recipe, a reference mask and a set of joint limits. Each build returns geometry you can inspect and measurements you can use to revise the design.
+**Model mechanical assemblies from reference drawings.** Shape each face, test how parts fit and move, and export the result to Unreal Engine. ForgeMesh runs locally.
 
-[Build the lamp](#build-the-lamp)　·　[Folded plates](docs/parts.md)　·　[Materials](docs/finishes.md)　·　[Motion](docs/contact.md)　·　[Unreal Engine](docs/unreal.md)　·　[All guides](docs/index.md)
+[Mecha skill](.agents/skills/forgemesh-mecha/SKILL.md)　·　[Build the lamp](#build-the-lamp)　·　[Materials](docs/finishes.md)　·　[Motion](docs/contact.md)　·　[Unreal Engine](docs/unreal.md)　·　[All guides](docs/index.md)
+
+## From four views to one model
+
+**Before**　·　AI-generated reference drawing
+
+![Front, left, rear and right views of the white humanoid in the original drawing](.agents/skills/forgemesh-mecha/references/drawing.png)
+
+**After**　·　Four orthographic renders of the same 3D assembly in ForgeMesh
+
+![The saved ForgeMesh model from the same four directions at the same scale](.agents/skills/forgemesh-mecha/references/turnaround.png)
+
+Both sheets use the same view centers, scale and ground line. Look at the left forearm in profile. The white strip beside the wrist is a folded plate. Its edge narrows to a sliver in the front view.
+
+## Model a plate with Astra 6.3
+
+The bundled [ForgeMesh skill](.agents/skills/forgemesh-mecha/SKILL.md) guides the work one face at a time. In the [illustrated example](.agents/skills/forgemesh-mecha/references/white-armor.md), follow five faces across two views and cut through the fitted plate to measure the gap under one corner.
+
+> Use the ForgeMesh skill to trace the left forearm plate. Show which edges meet at the arch, inspect the underside, then compare the installed plate and its seat in section.
+
+Read the skill and try a line measurement from the repository root in a POSIX shell. The measurement uses the [Python dependencies](requirements.txt). The reference images are included. The humanoid mesh is separate. The lamp below includes a complete build recipe.
+
+```sh
+sh .agents/skill.sh
+sh .agents/skill.sh trace
+```
 
 | Model | Measure | Deliver |
 |---|---|---|
@@ -17,6 +38,10 @@
 The C++20 tools generate, edit and render geometry. Python coordinates the build and uses Manifold for solid operations. No Blender installation, hosted model or API key is needed. The toolkit does not infer a complete mesh from a photograph.
 
 ## Build the lamp
+
+<div align="center">
+  <img src="docs/lamp.png" alt="ForgeMesh inspection lamp with separate head, rotating yoke and base" width="100%">
+</div>
 
 Use Windows x64, the **x64 Native Tools Command Prompt** for Visual Studio 2022, RapidJSON 1.1 and Python 3.12. Run these commands in the project root. Replace the include path with the folder containing `rapidjson/document.h`.
 
