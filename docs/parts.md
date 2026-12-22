@@ -15,6 +15,21 @@ Two ridges can cast a dark band that looks like a slot. A change of light helps 
 3. Give each plane a boundary. A short top joined to two slopes can continue into the next face without a long horizontal seam. Insert only edges supported by the other views or by the chosen construction.
 4. Check the mounted plate at the original scale. Turn the key light, inspect a section, and test the adjacent joints. A high silhouette score alone says little about relief.
 
+## Measure the brightness across a line
+
+Before modeling, pick two points along a straight part of the trace. The following commands read ridge A in the two renders above.
+
+```bat
+python line_profile.py docs/folds.png 219 120 116 226
+python line_profile.py docs/folds.png 740.5 120 637.5 226
+```
+
+Coordinates start at the top left. The first pixel center is (0.5, 0.5). Positive offsets point to the right of a downward trace. Reversing the endpoints reverses the profile. Use the original image where a cutout would cross transparency.
+
+The JSON output contains half-pixel offsets and the median brightness `signal` across 31 evenly spaced stations along the middle 52% of the trace. `low` and `high` give the first and third quartiles. The script uses bilinear sampling and weights the original 8-bit red, green and blue channels by 0.2126, 0.7152 and 0.0722. The default span is four pixels either side. Set `--radius` to an integer from 1 through 32.
+
+At the ends of the first profile, brightness increases from about 129 to 158. In the second it increases from 109 to 129. The geometry is the same. Use the profile to locate a transition, then check the direction and angle of the fold on a section.
+
 ## Build a folded cover
 
 After [building ForgeMesh](../README.md), run this Python example from the project root with a fresh output directory. The coordinates are in centimeters. Each shared edge uses the same two point indices.

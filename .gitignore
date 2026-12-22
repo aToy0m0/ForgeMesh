@@ -31,6 +31,8 @@
 **/.env*
 !/test_views.py
 !/part_views.py
+!/line_profile.py
+!/test_line_profile.py
 !/test_part_views.py
 !/fit.py
 !/compare.py
