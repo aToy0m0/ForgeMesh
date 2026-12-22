@@ -50,6 +50,8 @@
 !/test_solid.py
 !/motion.py
 !/test_motion.py
+!/paired.py
+!/test_paired.py
 !/test_audit.py
 !/test_studio.py
 !/assemble.py
