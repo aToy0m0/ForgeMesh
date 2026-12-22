@@ -9,7 +9,7 @@ import numpy as np
 
 from compare import transforms
 from mesh import array,check
-from motion import Rig,fraction
+from motion import Rig,fraction,joint_operation
 from studio import Scene
 
 
@@ -57,16 +57,11 @@ def axis_trials(checks,axes):
     for name in axes:
         check(name in limits,"missing limit for "+name)
         item=limits[name]
-        axis=np.array(item["axis"],float)
         for bound in item["range"]:
             if not bound:
                 continue
-            if item["type"]=="hinge":
-                op=dict(axis=item["axis"],angle=bound)
-                unit="°"
-            else:
-                op=dict(move=(axis*bound/np.linalg.norm(axis)).tolist())
-                unit=" cm"
+            op=joint_operation(item,bound)
+            unit="°" if item["type"]=="hinge" else " cm"
             yield f"{name}  {bound:+g}{unit}",name,{name:op}
 
 
