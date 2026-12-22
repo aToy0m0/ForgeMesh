@@ -304,13 +304,16 @@ class Assembly:
     def definition(self):
         return dict(materials=self.materials,groups=self.groups,parts=self.parts)
 
-    def export(self,stem,executable=None):
+    def export(self,stem,executable=None,*,measure_folds=False):
         stem=Path(stem)
         stem.parent.mkdir(parents=True,exist_ok=True)
         src=stem.with_suffix(".json")
         src.write_text(json.dumps(self.definition(),separators=(",",":"),allow_nan=False),encoding="utf-8")
         exe=executable or Path(__file__).resolve().with_name("forge.exe")
-        proc=subprocess.run([exe,src,stem.with_suffix(".glb")],capture_output=True)
+        command=[exe,src,stem.with_suffix(".glb")]
+        if measure_folds:
+            command.append("--measure-folds")
+        proc=subprocess.run(command,capture_output=True)
         if proc.returncode:
             raise ValueError(proc.stdout.decode(errors="replace")[:300])
         stats=json.loads(proc.stdout)

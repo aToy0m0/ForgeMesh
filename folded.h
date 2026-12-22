@@ -96,4 +96,56 @@ inline Bounds build(const J& p,Mesh& mesh,size_t& budget){
     sections::emit(p,mesh,budget,v,faces);
     return box;
 }
+
+// Inspect the source polygons only. A triangulation diagonal is not a crease.
+inline J measure(const J& p,Doc::AllocatorType& a){
+    vector<V> v,normals;
+    for(auto& pt:p["points"].GetArray())v.push_back(vec(pt));
+    V back=vec(p["back"]);
+    J report(rapidjson::kObjectType),panels(rapidjson::kArrayType),edges(rapidjson::kArrayType);
+    map<Edge,unsigned> owner;
+    for(auto& cell:p["facets"].GetArray()){
+        V origin=v[cell[0].GetUint()],sum{};
+        vector<Edge> rim;
+        for(unsigned i=0;i<cell.Size();i++){
+            unsigned u=cell[i].GetUint(),w=cell[(i+1)%cell.Size()].GetUint();
+            sum=sum+(v[u]-origin).cross(v[w]-origin);
+            rim.emplace_back(u,w);
+        }
+        // Orient each loop away from the back, including in reflected frames.
+        bool flip=dot(sum,back)>0;
+        V normal=sum.unit()*(flip?-1.f:1.f);
+        for(auto [u,w]:rim)owner[flip?Edge{w,u}:Edge{u,w}]=unsigned(normals.size());
+        normals.push_back(normal);
+        J row(rapidjson::kObjectType);
+        row.AddMember("normal",triple(normal,a),a)
+           .AddMember("area_cm2",sqrt(dot(sum,sum))*.5,a)
+           .AddMember("perpendicular_cm",abs(dot(normal,back)),a);
+        panels.PushBack(row,a);
+    }
+    for(auto [edge,first]:owner){
+        auto [u,w]=edge;
+        auto other=owner.find({w,u});
+        if(other!=owner.end()&&first>other->second)continue;
+        J row(rapidjson::kObjectType),pairIds(rapidjson::kArrayType),faces(rapidjson::kArrayType);
+        V line=v[w]-v[u];
+        pairIds.PushBack(u,a).PushBack(w,a);
+        faces.PushBack(first,a);
+        const char* kind="rim";
+        if(other!=owner.end()){
+            unsigned second=other->second;
+            faces.PushBack(second,a);
+            V x=normals[first],y=normals[second];
+            double angle=atan2(dot(x.cross(y),line.unit()),dot(x,y))*180/acos(-1.);
+            if(abs(angle)<1e-4)angle=0.;
+            kind=angle>0?"ridge":angle<0?"valley":"flat";
+            row.AddMember("angle_deg",angle,a);
+        }
+        row.AddMember("kind",J(kind,a),a).AddMember("vertices",pairIds,a)
+           .AddMember("facets",faces,a).AddMember("length_cm",sqrt(dot(line,line)),a);
+        edges.PushBack(row,a);
+    }
+    report.AddMember("facets",panels,a).AddMember("edges",edges,a);
+    return report;
+}
 }

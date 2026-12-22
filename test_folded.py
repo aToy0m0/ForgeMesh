@@ -23,6 +23,36 @@ with TemporaryDirectory() as tmp:
     folder=Path(tmp)
     stats=a.export(folder/"test")
     assert all(row["triangles"]==20 for row in stats["parts"])
+    assert all("fold" not in row for row in stats["parts"])
+    measured=a.export(folder/"signed",measure_folds=True)
+    assert (folder/"signed.glb").read_bytes()==(folder/"test.glb").read_bytes()
+    for part in measured["parts"]:
+        report=part["fold"]
+        assert len(report["facets"])==2 and len(report["edges"])==7
+        for face in report["facets"]:
+            assert np.isclose(face["area_cm2"],3*np.sqrt(20))
+            assert np.isclose(face["perpendicular_cm"],.4*4/np.sqrt(20))
+            assert np.isclose(face["normal"][2],4/np.sqrt(20))
+        crease,=[e for e in report["edges"] if e["kind"]!="rim"]
+        assert set(crease["vertices"])=={1,4} and crease["facets"]==[0,1]
+        assert crease["kind"]=="ridge" and np.isclose(crease["length_cm"],3)
+        assert np.isclose(crease["angle_deg"],np.degrees(2*np.arctan(.5)))
+        assert all("angle_deg" not in e for e in report["edges"] if e["kind"]=="rim")
+
+    # The same face order can describe the inside of a bend, or a flat parting.
+    for lift,kind in [(-2,"valley"),(0,"flat")]:
+        trial=copy.deepcopy(a.definition())
+        for part in trial["parts"]:
+            part["facets"]=[f[::-1] for f in part["facets"]]
+            for i in (1,4):
+                part["points"][i][2]=lift
+        path=folder/"reading.json"
+        path.write_text(json.dumps(trial))
+        result=json.loads(subprocess.check_output([root/"forge.exe",path,"--measure-folds"]))
+        for part in result["parts"]:
+            edge,=[e for e in part["fold"]["edges"] if e["kind"]!="rim"]
+            assert edge["kind"]==kind and np.isclose(edge["angle_deg"],np.degrees(2*np.arctan(lift/4)))
+
     doc,data=load(folder/"test.glb")
     for m in doc["meshes"]:
         p=m["primitives"][0]
