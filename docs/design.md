@@ -17,6 +17,8 @@
 6. `finish.cpp` builds surface tiles. `alloy.py` embeds them in baked GLBs. The [material editor](finishes.md) keeps its own local copy of the original bake to avoid compounding edits.
 7. `balance.py` measures volume moments and a support polygon. `clip.py` checks a [time series](contact.md) and `rig_studio.py` replays the exported pivots, rotating the tangent frame with each part.
 
+For [folded plates](parts.md), `folded.h` closes the connected sheet and optionally reports signed angles. `part_views.py` reads source labels from the evaluated triangles. `paired.py` tests simultaneous positions of two independent drivers. Exercises include `test_folded.py`, `test_part_views.py`, `test_paired.py` and `test_studio.py`.
+
 ## Supported data
 
 Use trusted local files. The editor in `mesh.py` expects a GLB with one embedded buffer, tightly packed float32 positions and normals and indexed triangles. Skins, animation tracks, morph targets, compressed geometry and independent edits to shared meshes fall outside this workflow. Editing appends attributes and preserves the old binary payload. Start each revision from the original. Tapering adjusts normals for the slope. Edit before baking UVs and tangents.
