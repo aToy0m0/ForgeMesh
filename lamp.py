@@ -43,17 +43,17 @@ def lamp():
         profile=[(-1.5,7),(1.31,7),(.93,13.3),(-1.07,13.3)]
         m.panel("Inset"+tag,"titanium",[[x,8.3*sign,z] for x,z in profile],.55*sign*Y,.09)
         for j in range(3):
-            m.block("Mark"+tag+str(j),"enamel",[0,8.84*sign,8.3+j*.85],[1.45,.19,.37],.052,.08)
+            m.block("Mark"+tag+str(j),"enamel",[0,8.84*sign,8.3+j*.85],[1.45,.19,.37],.0307,.08)
 
     m.group("Head",[0,0,18],"Yoke")
     hub=18*Z
-    def ring(name,color,start,end,r,bore=0):
-        m.barrel(name,color,hub+start*X,hub+end*X,r,.075,56,bore)
+    def ring(name,color,start,end,r,bore=0,edge=.075):
+        m.barrel(name,color,hub+start*X,hub+end*X,r,edge,56,bore)
     ring("Barrel","enamel",-5.7,5.74,6.42)
     ring("Gasket","rubber",-6.1,-5.44,6.52)
     ring("Back","slate",-7.8,-5.87,5.92)
     for j in range(5):
-        ring("Fin"+str(j),"titanium",-7.73+j*.34,-7.57+j*.34,6.29,5.66)
+        ring("Fin"+str(j),"titanium",-7.73+j*.34,-7.57+j*.34,6.29,5.66,.0639)
     for j in range(7):
         m.block("CUT_Louvre"+str(j),"rubber",[-7.86,0,15+j],[1.6,6.5,.55],.08,.19)
     for start,length in [(3.36,.82),(4.52,.27)]:

@@ -15,8 +15,8 @@ In `parts.py`, create an `Assembly`, register materials, then declare groups in 
 | Method | Geometry and intent |
 |---|---|
 | `skin` | Connect lists of 3–512 corresponding XYZ points. Keep vertex order consistent. Use at least two sections, or three for a closed loop. A crease angle controls side normal splits. |
-| `panel`, `block`, `rod` | Extrude a polygon, build a chamfered block or align a beam between two points. |
-| `turn`, `barrel` | Revolve a station and radius profile, or create a cylinder with optional bevel and bore. |
+| `panel`, `block`, `rod` | Extrude a polygon, build a chamfered block or align a beam between two points. A `bevel` or `corner` above the limit is an error that states the maximum. |
+| `turn`, `barrel` | Revolve a station and radius profile, or create a cylinder with optional bevel and bore. An `edge` above the limit is an error that states the maximum. |
 | `tube` | Sweep a circular cross section through tangent bends. Leave room for the bend radius on both adjacent segments. |
 | `frame`, `use` | Switch coordinate frames or return to an existing group. A reflected frame mirrors new geometry. |
 | `surface_anchor` | Interpolate on an actual section triangle and return its outward normal to seat a fitting. |

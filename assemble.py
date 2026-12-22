@@ -34,7 +34,9 @@ def _build(snapshot,destination,checks,steps,strict,preview):
         exe=Path(__file__).with_name("forge.exe")
         proc=subprocess.run([exe,recipe,raw],capture_output=True)
         if proc.returncode:
-            raise ValueError(json.loads(proc.stdout)["error"])
+            failure=json.loads(proc.stdout)
+            where=failure.get("where","")
+            raise ValueError(where+": "+failure["error"] if where else failure["error"])
         out=work/"result"
         out.mkdir()
         model=out/"model.glb"

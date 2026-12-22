@@ -129,3 +129,4 @@
 !/docs/posed.png
 !/build_history.py
 **/history/
+!/test_limits.py

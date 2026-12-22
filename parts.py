@@ -42,6 +42,23 @@ def chamfered(w,h,c=0):
             (x-c,y),(-x+c,y),(-x,y-c),(-x,-y+c)]
 
 
+def within(name,arg,value,most):
+    """Return the dimension, or raise above its maximum (shown rounded down so it is accepted).
+
+    A value within 1e-12 relative of the maximum counts as the maximum.
+    """
+    if not value:
+        return value
+    if not np.isfinite(value) or value<0:
+        raise ValueError("%s: invalid %s %s"%(name,arg,value))
+    if value>most*(1+1e-12):
+        shown=math.floor(most*1e6)/1e6
+        if shown>most:
+            shown=np.nextafter(shown,0)
+        raise ValueError("%s: %s %s exceeds the maximum %s"%(name,arg,value,float(shown)))
+    return min(value,most)
+
+
 def pattern(a,b,count):
     if count<1:
         raise ValueError("empty array")
@@ -179,7 +196,7 @@ class Assembly:
         if not bevel:
             self.skin(name,mat,[p,p+v],crease)
             return
-        t=min(bevel/np.linalg.norm(v),.45)
+        most=.45*np.linalg.norm(v)
         # Offset corners using the two edge normals in the panel plane.
         edge=np.roll(p,-1,axis=0)-p
         normal=unit(np.sum(np.cross(p-p[0],edge),axis=0))
@@ -195,13 +212,17 @@ class Assembly:
         rate=np.sum((offset-np.roll(offset,-1,axis=0))*edge,axis=1)/lengths
         shrinking=rate>1e-9
         if np.any(shrinking):
-            bevel=min(bevel,.85*np.min(lengths[shrinking]/rate[shrinking]))
-            t=min(bevel/np.linalg.norm(v),.45)
+            most=min(most,.85*np.min(lengths[shrinking]/rate[shrinking]))
+        bevel=within(name,"bevel",bevel,most)
+        t=min(bevel/np.linalg.norm(v),.45)
         inset=p+offset*bevel
         self.skin(name,mat,[inset,p+t*v,p+(1-t)*v,inset+v],crease)
 
     def block(self,name,mat,center,size,bevel=0,corner=0,axes=np.eye(3)):
         w,h,d=size
+        if min(w,h)<=0:
+            raise ValueError("%s: invalid profile dimensions"%name)
+        within(name,"corner",corner,.48*min(w,h))
         with self.frame(center,axes):
             self.panel(name,mat,[(x,y,-d*.5) for x,y in chamfered(w,h,corner)],Z*d,bevel)
 
@@ -219,7 +240,7 @@ class Assembly:
         h=np.linalg.norm(vec)
         if not 0<=bore<r:
             raise ValueError("invalid bore")
-        f=min(edge,h*.4,(r-bore)*.4)
+        f=within(name,"edge",edge,.4*min(h,r-bore))
         profile=[(0,r-f),(f,r),(h-f,r),(h,r-f)] if f else [(0,r),(h,r)]
         if bore:
             profile.extend([(h,bore),(0,bore)])
