@@ -113,6 +113,40 @@ def test(folder):
     reject(dict(data, views={"front": dict(origin=[1], px_per_cm=1)}), "origin")
     reject(dict(data, views={"left": dict(origin=[0, 0], px_per_cm=0)}), "pixels")
 
+    # The plan view supplies only a perimeter and a crease, in mixed directions.
+    drawing = deepcopy(data)
+    graph = drawing["parts"][0]
+    graph.pop("facets")
+    graph.update(layout="top", edges=[[0, 1], [2, 1], [5, 2], [5, 4], [3, 4], [0, 3], [4, 1]])
+    graph["traces"] = [dict(top=[40+y, 30+x], guide=z) for x, y, z in expected]
+    preview = run(folder, drawing, "--sketch")["sketch"][0]
+    assert {frozenset(f) for f in preview["facets"]} == {frozenset(f) for f in part["facets"]}
+    folds = run(folder, drawing, folder / "graph.glb", "--measure-folds")
+    assert preview["fold"] == folds["parts"][0]["fold"]
+    fold, = [e for e in preview["fold"]["edges"] if e["kind"] != "rim"]
+    assert fold["kind"] == "ridge" and set(fold["vertices"]) == {1, 4}
+
+    def bad_graph(text, **fields):
+        reject(dict(drawing, parts=[dict(graph, **fields)]), text)
+
+    rim = graph["edges"][:-1]
+    bad_graph("non-planar", edges=rim)
+    bad_graph("duplicate", edges=rim+[[1, 0]])
+    bad_graph("unsplit", edges=rim+[[0, 2]])
+    bad_graph("endpoints", edges=rim+[[2, 9]])
+    bad_graph("endpoints", edges=rim+[[1, 1]])
+    bad_graph("crossing", edges=rim+[[0, 4], [1, 3]])
+    bad_graph("either", facets=part["facets"])
+    bad_graph("open end", edges=rim[1:]+[[1, 4]])
+    bad_graph("single connected", edges=[[0, 1], [1, 3], [3, 0], [2, 4], [4, 5], [5, 2]])
+    bad_graph("layout must", layout="guide")
+    bad_graph("missing left", layout="left")
+    # A drawing can meet at an interior vertex rather than an outline vertex.
+    fan = dict(graph, traces=[dict(top=p, guide=z) for p, z in
+               [([0, 0], 0), ([3, 0], 0), ([3, 3], 0), ([0, 3], 0), ([1, 1], 2)]],
+               edges=[[0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [4, 1], [2, 4], [4, 3]])
+    assert len(run(folder, dict(drawing, parts=[fan]), "--sketch")["sketch"][0]["facets"]) == 4
+
 
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp:

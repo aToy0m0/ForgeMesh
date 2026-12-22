@@ -146,14 +146,93 @@ inline J vertex(const J& trace,const map<string,View>& views,double limit,vector
     return info;
 }
 
+// Recover the bounded loops in one unobstructed drawing. Each directed edge
+// belongs to exactly one walk; the clockwise outer walk is not a face.
+inline J regions(const J& traces,const J& edges,const J& layout,A& a){
+    using Edge=pair<unsigned,unsigned>;
+    struct Pixel {double x,y;};
+    auto view=nameOf(layout);
+    require(view!="guide"&&view!="plane","layout must be a view");
+    unsigned n=traces.Size();
+    require(edges.IsArray()&&edges.Size()>=n&&edges.Size()<=3*n-6,"invalid edge count");
+    vector<Pixel> v;
+    for(auto& vertex:traces.GetArray()){
+        auto& q=field(vertex,view.c_str());
+        require(q.IsArray()&&q.Size()==2,"layout needs a pixel point at every vertex");
+        v.push_back({number(q[0]),number(q[1])});
+    }
+    vector<vector<unsigned>> adj(n);
+    vector<Edge> lines;
+    auto side=[&](unsigned i,unsigned j,unsigned k){
+        Pixel p=v[i],q=v[j],r=v[k];
+        return (q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+    };
+    // Also catches coincident vertices, a T without a shared index, or
+    // overlapping collinear segments. Split a line wherever another joins it.
+    auto touches=[&](unsigned i,unsigned j,unsigned k){
+        Pixel p=v[i],q=v[j],r=v[k];
+        return abs(side(i,j,k))<=1e-8&&(r.x-p.x)*(r.x-q.x)+(r.y-p.y)*(r.y-q.y)<=1e-8;
+    };
+    for(auto& edge:edges.GetArray()){
+        require(edge.IsArray()&&edge.Size()==2&&edge[0].IsUint()&&edge[1].IsUint(),"invalid edge");
+        unsigned i=edge[0].GetUint(),j=edge[1].GetUint();
+        require(i<n&&j<n&&i!=j&&hypot(v[i].x-v[j].x,v[i].y-v[j].y)>1e-6,"invalid edge endpoints");
+        require(find(adj[i].begin(),adj[i].end(),j)==adj[i].end(),"duplicate edge");
+        for(unsigned k=0;k<n;k++)if(k!=i&&k!=j&&touches(i,j,k))
+            throw runtime_error("vertex "+to_string(k)+" on an unsplit edge");
+        for(auto [u,w]:lines)
+            if(side(i,j,u)*side(i,j,w)<0&&side(u,w,i)*side(u,w,j)<0)
+                throw runtime_error("crossing edges in layout");
+        adj[i].push_back(j);
+        adj[j].push_back(i);
+        lines.emplace_back(i,j);
+    }
+
+    map<Edge,unsigned> next;
+    for(unsigned i=0;i<n;i++){
+        auto& ring=adj[i];
+        require(ring.size()>=2,"open end at vertex "+to_string(i));
+        auto angle=[&](unsigned j){return atan2(v[j].y-v[i].y,v[j].x-v[i].x);};
+        sort(ring.begin(),ring.end(),[&](unsigned u,unsigned w){return angle(u)<angle(w);});
+        unsigned prev=ring.back();
+        for(unsigned j:ring){
+            next[{j,i}]=prev;
+            prev=j;
+        }
+    }
+    J faces(rapidjson::kArrayType);
+    unsigned outside=0;
+    for(auto [u,w]:lines)for(Edge start:{Edge{u,w},Edge{w,u}}){
+        if(!next.count(start))continue;
+        J loop(rapidjson::kArrayType);
+        set<unsigned> used;
+        Edge e=start;
+        double area=0;
+        do{
+            require(used.insert(e.first).second,"face boundary revisits a vertex");
+            loop.PushBack(e.first,a);
+            area+=side(start.first,e.first,e.second);
+            unsigned k=next.at(e);
+            next.erase(e);
+            e={e.second,k};
+        }while(e!=start);
+        require(abs(area)>1e-8,"zero area in drawing");
+        if(area>0)faces.PushBack(loop,a);
+        else outside++;
+    }
+    require(outside==1&&faces.Size()+n==lines.size()+1,"expected a single connected drawing");
+    return faces;
+}
+
 // Replace observations with the exact point list consumed by folded::build.
 // Preview and export deliberately share the solve and sheet checks.
 inline J resolve(J& part,const map<string,View>& views,double limit,string& current,A& a){
-    keys(part,{"id","group","material","traces","facets","back","crease"});
+    keys(part,{"id","group","material","traces","facets","layout","edges","back","crease"});
     if(part.HasMember("group"))nameOf(part["group"]);
     if(part.HasMember("material"))nameOf(part["material"]);
     if(part.HasMember("crease"))num(part["crease"],0,180);
-    require(part.HasMember("facets"),"missing facets");
+    bool graph=part.HasMember("edges")||part.HasMember("layout");
+    require(graph!=part.HasMember("facets"),"specify either facets or edges with layout");
     auto& traces=field(part,"traces");
     require(traces.IsArray()&&traces.Size()>=3&&traces.Size()<=1024,"invalid trace count");
     J rows(rapidjson::kArrayType),points(rapidjson::kArrayType);
@@ -167,6 +246,12 @@ inline J resolve(J& part,const map<string,View>& views,double limit,string& curr
         points.PushBack(point,a);
     }
     current=id;
+    if(graph){
+        J faces=regions(traces,field(part,"edges"),field(part,"layout"),a);
+        part.RemoveMember("edges");
+        part.RemoveMember("layout");
+        part.AddMember("facets",faces,a);
+    }
     part.RemoveMember("traces");
     part.AddMember("points",points,a);
     return rows;
