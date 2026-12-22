@@ -1,5 +1,9 @@
 **English**　/　[日本語](docs/ja/README.md)
 
+![ForgeMesh. A white armored humanoid with a dark blue frame and cyan running lights steps into a two-foot stance.](docs/posed.png)
+
+*Rendered from the articulated 3D model in ForgeMesh. The four views below show the same assembly at rest.*
+
 # ForgeMesh
 
 **Model mechanical assemblies from reference drawings.** Shape each face, test how parts fit and move, and export the result to Unreal Engine. ForgeMesh runs locally.
@@ -24,12 +28,14 @@ The bundled [ForgeMesh skill](.agents/skills/forgemesh-mecha/SKILL.md) guides th
 
 > Use the ForgeMesh skill to trace the left forearm plate. Show which edges meet at the arch, inspect the underside, then compare the installed plate and its seat in section.
 
-Read the skill and try a line measurement from the repository root in a POSIX shell. The measurement uses the [Python dependencies](requirements.txt). The reference images are included. The humanoid mesh is separate. The lamp below includes a complete build recipe.
+From the repository root, use the [POSIX script](.agents/skill.sh) to read the skill and measure a highlight in the original drawing. The second command uses the [Python dependencies](requirements.txt).
 
 ```sh
 sh .agents/skill.sh
 sh .agents/skill.sh trace
 ```
+
+The humanoid is an illustrated study. For a complete build with an editable recipe, try the inspection lamp below.
 
 | Model | Measure | Deliver |
 |---|---|---|
