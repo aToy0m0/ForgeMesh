@@ -63,6 +63,24 @@ def reference(root,masks,size):
     return target
 
 
+def recenter(hit,target,area,ref):
+    """Measure shape after a centroid translation. Off-canvas pixels still count."""
+    if not area:
+        return None,None
+
+    def center(mask,n):
+        return np.array([mask.sum(axis=i)@np.arange(mask.shape[1-i])/n for i in (0,1)])
+
+    dx,dy=np.rint(center(target,ref)-center(hit,area)).astype(int).tolist()
+    # Crop only the intersection calculation. No wrapping, padding or scale search.
+    def crop(mask,x,y):
+        h,w=mask.shape
+        return mask[max(0,y):h+min(0,y),max(0,x):w+min(0,x)]
+
+    common=np.count_nonzero(crop(hit,-dx,-dy)&crop(target,dx,dy))
+    return [dx,dy],common/(ref+area-common)
+
+
 def evaluate(pixels,ids,groups,root):
     """Compare a union of projected source labels with a union of cutouts."""
     check(isinstance(groups,dict),"expected a part map")
@@ -77,7 +95,8 @@ def evaluate(pixels,ids,groups,root):
         area=int(hit.sum())
         overlap=int((target&hit).sum())
         ref=int(target.sum())
-        yield name,dict(projected=area,reference=ref,overlap=overlap,
+        shift,shape=recenter(hit,target,area,ref)
+        yield name,dict(shift_px=shift,centered_iou=shape,projected=area,reference=ref,overlap=overlap,
                         extra=area-overlap,missing=ref-overlap,iou=overlap/(ref+area-overlap))
 
 
