@@ -147,6 +147,7 @@ Bounds loft(const J& p,Mesh& m,size_t& budget){
     return box;
 }
 #include "sections.h"
+#include "folded.h"
 struct Glb {
     Doc d;
     Doc::AllocatorType& a=d.GetAllocator();
@@ -298,7 +299,10 @@ int wmain(int argc,wchar_t** argv){
             }
             Mesh& mesh=meshes[group][mat];
             auto before=mesh.idx.size();
-            Bounds b=p.HasMember("sections")?sections::build(p,mesh,budget):loft(p,mesh,budget);
+            Bounds b;
+            if(p.HasMember("facets"))b=folded::build(p,mesh,budget);
+            else if(p.HasMember("sections"))b=sections::build(p,mesh,budget);
+            else b=loft(p,mesh,budget);
             unsigned t=unsigned((mesh.idx.size()-before)/3);tris+=t;
             if(!groups.empty())mesh.solids.push_back({current,unsigned(before/3),t});
             J s(rapidjson::kObjectType);

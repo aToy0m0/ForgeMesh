@@ -39,6 +39,8 @@
 !/test_joints.py
 !/sections.h
 !/test_sections.py
+!/folded.h
+!/test_folded.py
 !/test_groups.py
 !/parts.py
 !/test_parts.py

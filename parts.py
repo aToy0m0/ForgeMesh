@@ -151,6 +151,27 @@ class Assembly:
         self.parts.append(dict(id=key,group=self.active,material=mat,
                                sections=rows.tolist(),crease=crease,loop=loop))
 
+    def fold(self,name,mat,points,facets,back,crease=1):
+        """Close a connected sheet of planar polygons with a common backing vector."""
+        if self.active is None:
+            raise ValueError("select group first")
+        key=self.active+"_"+name
+        if key in self.ids:
+            raise ValueError("duplicate "+key)
+        vertices=self.points(points).round(5)
+        delta=np.asarray(back,float)@self.linear.T
+        if (vertices.ndim!=2 or vertices.shape[1]!=3 or delta.shape!=(3,) or
+                not np.isfinite(vertices).all() or not np.isfinite(delta).all()):
+            raise ValueError("invalid folded plate "+key)
+        cells=[list(row) for row in facets]
+        if not all(isinstance(i,(int,np.integer)) and not isinstance(i,bool)
+                   for row in cells for i in row):
+            raise ValueError("expected integer facet indices")
+        self.parts.append(dict(id=key,group=self.active,material=mat,
+                               points=vertices.tolist(),back=delta.round(5).tolist(),
+                               facets=[list(map(int,row)) for row in cells],crease=crease))
+        self.ids.add(key)
+
     def panel(self,name,mat,polygon,vector,bevel=0,crease=28):
         """Extrude an outline in any plane. Optional inset at both ends."""
         p=np.asarray(polygon,float)
