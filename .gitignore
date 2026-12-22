@@ -30,6 +30,8 @@
 **/*.blend
 **/.env*
 !/test_views.py
+!/part_views.py
+!/test_part_views.py
 !/fit.py
 !/compare.py
 !/clearance.cpp
