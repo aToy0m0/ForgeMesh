@@ -11,6 +11,8 @@ from compare import world
 from mesh import load,check,f32,array
 from parts import unit, X, Y, Z, bytes_to_rgb
 
+LIGHTS=("classic","softbox","strip")
+
 native_studio=ct.CDLL(str(Path(__file__).resolve().with_name("studio.dll")))
 float_ptr=ct.POINTER(ct.c_float)
 native_studio.studio_lit.argtypes=[f32,f32,ct.c_int,f32,ct.c_float]+[ct.c_int]*5+[
@@ -106,9 +108,9 @@ class Scene:
     def render(self,eye=(1,.8,.42),size=(960,960),rays=4,aa=1,ground=False,
                bg="e0e5e9",center=None,scale=None,margin=.09,up=None,threads=None,
                lighting="classic",light_angle=0):
-        check(lighting in ("classic","softbox"),"unknown lighting preset")
-        check(np.isfinite(light_angle) and (lighting=="softbox" or light_angle==0),
-              "light_angle requires softbox lighting and finite degrees")
+        check(lighting in LIGHTS,"unknown lighting preset")
+        check(np.isfinite(light_angle) and (lighting!="classic" or light_angle==0),
+              "light_angle requires softbox or strip lighting and finite degrees")
         eye=unit(eye)
         if up is None:
             up=Z if abs(eye[2])<.999 else -X
@@ -136,7 +138,7 @@ class Scene:
             surfaces=(mapping.ctypes.data_as(float_ptr),atlas.ctypes.data_as(float_ptr),n,count)
         ret=native_studio.studio_lit(self.triangles,self.materials,len(self.triangles),params,
                                      scale*aa,w,h,rays,int(ground),threads,arr,*surfaces,
-                                     int(lighting=="softbox"),np.deg2rad(light_angle%360))
+                                     LIGHTS.index(lighting),np.deg2rad(light_angle%360))
         check(ret==0,"renderer failed")
         bright=arr>.82
         arr[bright]=1-.18*np.exp(-((arr[bright]-.82)/.18))
@@ -152,9 +154,9 @@ if __name__=="__main__":
     parser.add_argument("--size",nargs=2,type=int,default=(960,960))
     parser.add_argument("--rays",type=int,default=4)
     parser.add_argument("--aa",type=int,default=1)
-    parser.add_argument("--lighting",choices=("classic","softbox"),default="classic")
+    parser.add_argument("--lighting",choices=LIGHTS,default="classic")
     parser.add_argument("--light-angle",type=float,default=0,
-                        help="rotate the softbox key counterclockwise in screen degrees")
+                        help="rotate the studio lights counterclockwise in screen degrees")
     parser.add_argument("--ground",action="store_true")
     parser.add_argument("--pose",help="pose name for a rigid directory")
     parser.add_argument("--step",type=int,default=-1,help="sample index (-1 is the last)")

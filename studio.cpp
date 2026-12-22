@@ -191,7 +191,8 @@ P panels(P reflection,P right,P up,P view,float rough){
            P{.80f,.90f,1.f}*(2.3f*side+.95f*sky+1.3f*edge);
 }
 P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int rays,
-        unsigned seed,float radius,bool floor,P background,bool softbox,P softKey){
+        unsigned seed,float radius,bool floor,P background,int lighting,P softKey,P stripAxis){
+    bool softbox=lighting!=0;
     P n=p.normal,v=cam.eye;
     P right=cam.right,up=cam.down*(-1.f);
     P key=(v*.86f+right*(-1.3f)+P{0,0,2.5f}+up*.35f).unit();
@@ -250,6 +251,17 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
         P glossColor=white*(1-metal)+m.albedo*metal;
         P highlights=glossColor*(.22f*glint*sun+.095f*strip+.08f*rim)*sheen;
         P reflected=reflection*(.024f+.86f*polished);
+        if(lighting==2){
+            // A pair of tall, narrow light panels. Measure the mirror direction
+            // in the rotated camera basis to track each change of normal.
+            float x=reflect.dot(stripAxis),z=reflect.dot(v);
+            float width=.048f+.36f*m.rough*m.rough;
+            float distance=min(abs(x-.24f),abs(x+.64f));
+            float band=expf(-.5f*distance*distance/(width*width))*sat(4.f*z);
+            if(band>1e-4f&&reflect.dot(p.geometric)>0&&
+               (!rays||!tree.hit(Ray(offset,reflect,radius*24))))
+                reflected=reflected+glossColor*((.72f+.55f*metal)*band*sheen);
+        }
         return (m.albedo*diffuse*(1-.63f*polished)+highlights+reflected)*(.19f+.81f*ao)+m.glow;
     }
     return (m.albedo*diffuse*(1.f-.72f*polished)+spec*strength+
@@ -259,7 +271,7 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
 extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
     const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting,float angle){
-    if((lighting!=0&&lighting!=1)||!isfinite(angle))return 1;
+    if(lighting<0||lighting>2||!isfinite(angle))return 1;
     if(mappings){
         if(!atlas||size<32||size>2048||(size&(size-1))||layers<1||layers>16)return 1;
         for(int i=0;i<count;i++){
@@ -271,6 +283,7 @@ extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mat
         Camera cam{params[0],params[1],params[2],params[3],scale,w,h};
         // Rotate the key in the camera plane. This changes neither the camera nor the fill.
         float c=cosf(angle),s=sinf(angle);
+        P stripAxis=cam.right*c-cam.down*s;
         P key=(cam.eye*1.4f+cam.right*(-.92f*c-1.64f*s)+cam.down*(.92f*s-1.64f*c)).unit();
         vector<Pixel> pixels(size_t(w)*h);
         Tree tree;
@@ -292,13 +305,13 @@ extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mat
                     Color material=mats[p.index];
                     if(mappings&&mappings[p.index].tile>=0)
                         texture(p,material,mappings[p.index],atlas,size);
-                    color=shade(p,material,cam,tree,rays,j+1,radius,false,color,lighting==1,key);
+                    color=shade(p,material,cam,tree,rays,j+1,radius,false,color,lighting,key,stripAxis);
                 }else if(floor&&rays&&cam.eye.z>.01f){
                     P origin=cam.center+cam.right*((x+.5f-w*.5f)/scale)+cam.down*((y+.5f-h*.5f)/scale);
                     float depth=-origin.z/cam.eye.z;
                     if(abs(depth)<radius*16){
                         Pixel ground{depth,origin+cam.eye*depth,{0,0,1},{0,0,1},0};
-                        color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color,lighting==1,key);
+                        color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color,lighting,key,stripAxis);
                     }
                 }
                 output[j]=color;

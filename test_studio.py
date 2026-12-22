@@ -29,6 +29,16 @@ with TemporaryDirectory() as tmp:
         scene.render(light_angle=90)
     with np.testing.assert_raises(ValueError):
         scene.render(lighting="softbox",light_angle=np.nan)
+    strip=render((1,.7,.3),1,lighting="strip",light_angle=90)
+    assert np.array_equal(strip,render((1,.7,.3),3,lighting="strip",light_angle=-270))
+    assert not np.array_equal(strip,render((1,.7,.3),1,lighting="strip"))
+    # Test additive light before the negative lobes of the downsampling filter.
+    def raw(mode):
+        return np.asarray(scene.render((1,.7,.3),(144,106),rays=3,lighting=mode,
+                                       light_angle=90,threads=1,aa=1)).astype(float)
+    difference=raw("strip")-raw("softbox")
+    assert difference.min()==0 and difference.max()>12
+    assert np.array_equal(soft[0,0],strip[0,0])
     assert np.array_equal(soft[0,0],front[0,0])
     assert np.mean(np.abs(soft.astype(float)-front))>1
     with np.testing.assert_raises(ValueError):
