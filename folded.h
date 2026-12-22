@@ -37,7 +37,14 @@ inline void checkRim(const vector<V>& p,const map<unsigned,unsigned>& rim,V axis
     }
 }
 
-inline Bounds build(const J& p,Mesh& mesh,size_t& budget){
+// Validate the open surface once, before either preview or solid construction.
+struct Sheet {
+    vector<V> vertices;
+    vector<Face> triangles;
+    map<unsigned,unsigned> rim;
+    V delta;
+};
+inline Sheet surface(const J& p,size_t budget){
     keys(p,{"id","group","material","points","facets","back","crease"});
     auto& points=field(p,"points");
     auto& cells=field(p,"facets");
@@ -48,10 +55,7 @@ inline Bounds build(const J& p,Mesh& mesh,size_t& budget){
     auto convert=[](V a){return V{a.x,a.z,-a.y}*.01f;};
     V delta=convert(vec(field(p,"back"))),axis=delta.unit();
     vector<V> v;
-    Bounds box;
     for(auto& pt:points.GetArray())v.push_back(convert(vec(pt)));
-    for(unsigned i=0;i<n;i++)v.push_back(v[i]+delta);
-    for(auto point:v)box.add(point);
     vector<Face> faces;
     set<Edge> seen;
     set<unsigned> used;
@@ -81,18 +85,33 @@ inline Bounds build(const J& p,Mesh& mesh,size_t& budget){
             for(int k=0;k<3;k++)
                 require(seen.emplace(tri[k],tri[(k+1)%3]).second,"duplicate directed edge");
             faces.push_back(tri);
-            faces.push_back({tri[2]+n,tri[1]+n,tri[0]+n});
         }
-        require(faces.size()<=4*n,"too many triangles in folded plate");
+        require(faces.size()<=2*n,"too many triangles in folded plate");
     }
     require(used.size()==n,"unused folded plate point");
     map<unsigned,unsigned> rim;
     for(auto [a,b]:seen)if(!seen.count({b,a})){
         require(rim.emplace(a,b).second,"branching boundary");
-        faces.push_back({b,a,a+n});faces.push_back({b,a+n,b+n});
     }
     require(2*n==2+seen.size()/3+rim.size(),"expected one sheet without holes");
     checkRim(v,rim,axis);
+    return {move(v),move(faces),move(rim),delta};
+}
+
+inline Bounds build(const J& p,Mesh& mesh,size_t& budget){
+    auto [v,front,rim,delta]=surface(p,budget);
+    unsigned n=unsigned(v.size());
+    for(unsigned i=0;i<n;i++)v.push_back(v[i]+delta);
+    Bounds box;
+    for(auto point:v)box.add(point);
+    vector<Face> faces;
+    for(auto tri:front){
+        faces.push_back(tri);
+        faces.push_back({tri[2]+n,tri[1]+n,tri[0]+n});
+    }
+    for(auto [a,b]:rim){
+        faces.push_back({b,a,a+n});faces.push_back({b,a+n,b+n});
+    }
     sections::emit(p,mesh,budget,v,faces);
     return box;
 }

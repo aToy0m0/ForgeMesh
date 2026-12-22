@@ -127,3 +127,6 @@
 !/.agents/skills/forgemesh-mecha/references/seat.png
 !/.agents/skills/forgemesh-mecha/references/turnaround.png
 !/docs/posed.png
+
+!/sketch.h
+!/test_sketch.py

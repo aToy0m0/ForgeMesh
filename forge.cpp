@@ -148,6 +148,7 @@ Bounds loft(const J& p,Mesh& m,size_t& budget){
 }
 #include "sections.h"
 #include "folded.h"
+#include "sketch.h"
 struct Glb {
     Doc d;
     Doc::AllocatorType& a=d.GetAllocator();
@@ -227,8 +228,9 @@ int wmain(int argc,wchar_t** argv){
     string current;
     try{
         bool measure=argc>=3&&wstring(argv[argc-1])==L"--measure-folds";
-        int paths=argc-1-int(measure);
-        require(paths==1||paths==2,"usage: forge input.json [output.glb] [--measure-folds]");
+        bool preview=argc==3&&wstring(argv[2])==L"--sketch";
+        int paths=argc-1-int(measure)-int(preview);
+        require(paths==1||paths==2,"usage: forge input.json [output.glb] [--measure-folds] | forge drawing.json --sketch");
         ifstream in(filesystem::path(argv[1]),ios::binary|ios::ate);
         require(in.good()&&in.tellg()<=64000000,"cannot open input or exceeds 64 MB");
         in.seekg(0);
@@ -236,9 +238,18 @@ int wmain(int argc,wchar_t** argv){
         require(src.find('\0')==string::npos,"NUL in input");
         j.Parse<rapidjson::kParseValidateEncodingFlag>(src.c_str());
         require(!j.HasParseError(),"invalid JSON at byte "+to_string(j.GetErrorOffset()));
-        keys(j,{"materials","parts","groups"});
-        auto& mats=field(j,"materials");auto& parts=field(j,"parts");
-        require(mats.IsArray()&&parts.IsArray()&&!parts.Empty(),"expected materials and nonempty parts arrays");
+        keys(j,{"materials","parts","groups","views","tolerance_px"});
+        require(j.HasMember("parts")&&j["parts"].IsArray()&&!j["parts"].Empty(),"expected nonempty parts");
+        sketch::Drawing drawing(j,preview);
+        auto& parts=j["parts"];
+        if(preview){
+            J drawings=sketch::preview(parts,drawing,current,a);
+            result.AddMember("ok",true,a).AddMember("sketch",drawings,a);
+            cout<<dump(result)<<endl;
+            return 0;
+        }
+        auto& mats=field(j,"materials");
+        require(mats.IsArray(),"expected materials array");
         Glb glb;
         map<string,unsigned> groups;
         vector<V> origins;
@@ -302,6 +313,7 @@ int wmain(int argc,wchar_t** argv){
             Mesh& mesh=meshes[group][mat];
             auto before=mesh.idx.size();
             Bounds b;
+            if(p.HasMember("traces"))sketch::resolve(p,drawing.views,drawing.limit,current,j.GetAllocator());
             if(p.HasMember("facets"))b=folded::build(p,mesh,budget);
             else if(p.HasMember("sections"))b=sections::build(p,mesh,budget);
             else b=loft(p,mesh,budget);
