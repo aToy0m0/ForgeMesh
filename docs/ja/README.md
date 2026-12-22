@@ -1,14 +1,35 @@
 [English](../../README.md)　/　**日本語**
 
-<div align="center">
-  <img src="../lamp.png" alt="ForgeMesh で作った作業灯と、灯体・回転台・基台の分解表示" width="100%">
-</div>
-
 # ForgeMesh
 
-**機械の組み付けを検査しながら造形できる、ローカルのモデリングツールです。** AIエージェントが編集する形状、原画との比較に使うマスク、関節の制約をファイルで管理できます。生成ごとに検査結果を受け取り、どの部品を直すか判断できます。
+**原画から、組み付けて動かせる機械を作る。** ForgeMesh は部品ごとに面を作り、隙間や可動域を確かめて Unreal Engine に書き出せるローカルのモデリングツールです。
 
-[作業灯を作る](#作業灯を作る)　·　[面の折れ](parts.md)　·　[材質](finishes.md)　·　[動作](contact.md)　·　[Unreal Engine](unreal.md)　·　[資料一覧](index.md)
+[同梱スキル](../../.agents/skills/forgemesh-mecha/SKILL.md)　·　[作業灯を作る](#作業灯を作る)　·　[材質](finishes.md)　·　[動作](contact.md)　·　[Unreal Engine](unreal.md)　·　[資料一覧](index.md)
+
+## 四面図から一つの機体へ
+
+**Before**　·　画像生成で用意した原画
+
+![白い人型機体の原画。左から正面、左側面、背面、右側面](../../.agents/skills/forgemesh-mecha/references/drawing.png)
+
+**After**　·　ForgeMesh で同じ 3D モデルを四方向から平行投影
+
+![保存したモデルを原画と同じ向きと縮尺で描画した四面図](../../.agents/skills/forgemesh-mecha/references/turnaround.png)
+
+各ビューの中心、縮尺、接地線を揃えています。左側面の手首から伸びる白い外板を見てください。面が奥へ折れ込むため、正面から見えるのは外縁の細い帯です。
+
+## Astra 6.3 で外板を作る
+
+[ForgeMesh 同梱スキル](../../.agents/skills/forgemesh-mecha/SKILL.md)は、一枚の外板を面ごとに読む手順をまとめています。[図解付きの例](../../.agents/skills/forgemesh-mecha/references/white-armor.ja.md)では、五つの面を正面と側面で対応付け、組み付けた断面から角の下の隙間を測ります。
+
+> ForgeMesh のスキルで左前腕の外板をたどってください。アーチのどこにどの辺が集まるかを示し、単体の裏を確認してから、取り付けた外板と受け面を断面で見比べてください。
+
+POSIX シェルではリポジトリのルートで日本語の手順を読み、原画の線を測れます。計測には [Python の依存パッケージ](../../requirements.txt)を使います。人型機体は参照画像を掲載し、メッシュ本体は別に管理しています。次の作業灯はレシピから手元で組み立てられます。
+
+```sh
+sh .agents/skill.sh ja
+sh .agents/skill.sh trace
+```
 
 | 造形 | 測定 | 出力 |
 |---|---|---|
@@ -17,6 +38,10 @@
 C++20 で形状を生成・加工し、画像を描画します。Python が工程をつなぎ、立体の演算には Manifold を使います。Blender、クラウド上のAI、APIキーは不要です。写真一枚からの全自動復元には対応していません。
 
 ## 作業灯を作る
+
+<div align="center">
+  <img src="../lamp.png" alt="ForgeMesh で作った作業灯と、灯体・回転台・基台の分解表示" width="100%">
+</div>
 
 Windows x64、Visual Studio 2022 の **x64 Native Tools コマンドプロンプト**、RapidJSON 1.1、Python 3.12 を使います。プロジェクト直下で実行し、インクルードパスは `rapidjson/document.h` が入ったフォルダーに置き換えます。
 
