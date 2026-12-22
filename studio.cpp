@@ -191,11 +191,11 @@ P panels(P reflection,P right,P up,P view,float rough){
            P{.80f,.90f,1.f}*(2.3f*side+.95f*sky+1.3f*edge);
 }
 P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int rays,
-        unsigned seed,float radius,bool floor,P background,bool softbox){
+        unsigned seed,float radius,bool floor,P background,bool softbox,P softKey){
     P n=p.normal,v=cam.eye;
     P right=cam.right,up=cam.down*(-1.f);
     P key=(v*.86f+right*(-1.3f)+P{0,0,2.5f}+up*.35f).unit();
-    if(softbox)key=(v*1.4f-right*.92f+up*1.64f).unit();
+    if(softbox)key=softKey;
     P cross=(abs(n.z)<.9f?P{0,0,1}:P{1,0,0}).cross(n).unit(),other=n.cross(cross);
     P offset=p.point+p.geometric*(radius*1.e-4f);
     int blocked=0,dark=0;
@@ -258,8 +258,8 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
 }
 extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
-    const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting){
-    if(lighting!=0&&lighting!=1)return 1;
+    const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting,float angle){
+    if((lighting!=0&&lighting!=1)||!isfinite(angle))return 1;
     if(mappings){
         if(!atlas||size<32||size>2048||(size&(size-1))||layers<1||layers>16)return 1;
         for(int i=0;i<count;i++){
@@ -269,6 +269,9 @@ extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mat
     }
     try{
         Camera cam{params[0],params[1],params[2],params[3],scale,w,h};
+        // Rotate the key in the camera plane. This changes neither the camera nor the fill.
+        float c=cosf(angle),s=sinf(angle);
+        P key=(cam.eye*1.4f+cam.right*(-.92f*c-1.64f*s)+cam.down*(.92f*s-1.64f*c)).unit();
         vector<Pixel> pixels(size_t(w)*h);
         Tree tree;
         for(int i=0;i<count;i++){
@@ -289,13 +292,13 @@ extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mat
                     Color material=mats[p.index];
                     if(mappings&&mappings[p.index].tile>=0)
                         texture(p,material,mappings[p.index],atlas,size);
-                    color=shade(p,material,cam,tree,rays,j+1,radius,false,color,lighting==1);
+                    color=shade(p,material,cam,tree,rays,j+1,radius,false,color,lighting==1,key);
                 }else if(floor&&rays&&cam.eye.z>.01f){
                     P origin=cam.center+cam.right*((x+.5f-w*.5f)/scale)+cam.down*((y+.5f-h*.5f)/scale);
                     float depth=-origin.z/cam.eye.z;
                     if(abs(depth)<radius*16){
                         Pixel ground{depth,origin+cam.eye*depth,{0,0,1},{0,0,1},0};
-                        color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color,lighting==1);
+                        color=shade(ground,{},cam,tree,min(8,rays),j+1,radius,true,color,lighting==1,key);
                     }
                 }
                 output[j]=color;
@@ -311,7 +314,7 @@ extern "C" __declspec(dllexport) int studio_maps(const Tri* tris,const Color* ma
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
     const Mapping* mappings,const Sample* atlas,int size,int layers){
     return studio_lit(tris,mats,count,params,scale,w,h,rays,floor,threads,output,
-                      mappings,atlas,size,layers,0);
+                      mappings,atlas,size,layers,0,0.f);
 }
 extern "C" __declspec(dllexport) int studio(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output){

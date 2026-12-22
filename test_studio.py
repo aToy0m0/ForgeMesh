@@ -22,6 +22,13 @@ with TemporaryDirectory() as tmp:
     assert np.array_equal(front,render((1,.7,.3),1,lighting="classic"))
     soft=render((1,.7,.3),1,lighting="softbox")
     assert np.array_equal(soft,render((1,.7,.3),3,lighting="softbox"))
+    across=render((1,.7,.3),1,lighting="softbox",light_angle=90)
+    assert not np.array_equal(soft,across)
+    assert np.array_equal(across,render((1,.7,.3),2,lighting="softbox",light_angle=-270))
+    with np.testing.assert_raises(ValueError):
+        scene.render(light_angle=90)
+    with np.testing.assert_raises(ValueError):
+        scene.render(lighting="softbox",light_angle=np.nan)
     assert np.array_equal(soft[0,0],front[0,0])
     assert np.mean(np.abs(soft.astype(float)-front))>1
     with np.testing.assert_raises(ValueError):
