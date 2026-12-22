@@ -30,6 +30,8 @@
 **/*.blend
 **/.env*
 !/test_views.py
+!/part_views.py
+!/test_part_views.py
 !/fit.py
 !/compare.py
 !/clearance.cpp
@@ -37,6 +39,8 @@
 !/test_joints.py
 !/sections.h
 !/test_sections.py
+!/folded.h
+!/test_folded.py
 !/test_groups.py
 !/parts.py
 !/test_parts.py
@@ -48,6 +52,8 @@
 !/test_solid.py
 !/motion.py
 !/test_motion.py
+!/paired.py
+!/test_paired.py
 !/test_audit.py
 !/test_studio.py
 !/assemble.py
@@ -99,3 +105,4 @@
 !/test_rig_studio.py
 !/lamp_study.py
 !/docs/finishes.png
+!/docs/folds.png

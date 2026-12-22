@@ -42,6 +42,36 @@ inline void cap(const vector<V>& v,vector<Face>& faces,unsigned first,unsigned c
     }
 }
 
+inline void emit(const J& p,Mesh& m,size_t& budget,const vector<V>& points,const vector<Face>& faces){
+    V origin=points[0];
+    double volume=0;
+    for(auto [a,b,c]:faces)
+        volume+=dot(points[a]-origin,(points[b]-origin).cross(points[c]-origin));
+    require(abs(volume)>1e-16,"zero volume");
+    float crease=p.HasMember("crease")?num(p["crease"],0,180):38.f;
+    double threshold=cos(crease*pi/180);
+    struct Corner { V normal;unsigned index; };
+    vector<vector<Corner>> clusters(points.size());
+    for(auto f:faces){
+        if(volume<0)swap(f[1],f[2]);
+        V normal=(points[f[1]]-points[f[0]]).cross(points[f[2]]-points[f[0]]).unit();
+        for(auto i:f){
+            auto& list=clusters[i];
+            auto it=find_if(list.begin(),list.end(),[&](const Corner& c){
+                return dot(c.normal,normal)>=threshold-1e-6;
+            });
+            if(it==list.end()){
+                require(budget>0,"vertex budget exceeded");budget--;
+                list.push_back({normal,unsigned(m.pos.size())});
+                m.vertex(points[i]);it=list.end()-1;
+            }
+            unsigned index=it->index;
+            m.norm[index]=m.norm[index]+normal;
+            m.idx.push_back(index);
+        }
+    }
+}
+
 inline Bounds build(const J& p,Mesh& m,size_t& budget){
     keys(p,{"id","material","sections","loop","crease","group"});
     auto& rings=field(p,"sections");
@@ -72,33 +102,7 @@ inline Bounds build(const J& p,Mesh& m,size_t& budget){
         cap(points,faces,0,n,true);
         cap(points,faces,n*(rows-1),n,false);
     }
-    V origin=points[0];
-    double volume=0;
-    for(auto [a,b,c]:faces)
-        volume+=dot(points[a]-origin,(points[b]-origin).cross(points[c]-origin));
-    require(abs(volume)>1e-16,"zero volume");
-    float crease=p.HasMember("crease")?num(p["crease"],0,180):38.f;
-    double threshold=cos(crease*pi/180);
-    struct Corner { V normal;unsigned index; };
-    vector<vector<Corner>> clusters(points.size());
-    for(auto f:faces){
-        if(volume<0)swap(f[1],f[2]);
-        V normal=(points[f[1]]-points[f[0]]).cross(points[f[2]]-points[f[0]]).unit();
-        for(auto i:f){
-            auto& list=clusters[i];
-            auto it=find_if(list.begin(),list.end(),[&](const Corner& c){
-                return dot(c.normal,normal)>=threshold-1e-6;
-            });
-            if(it==list.end()){
-                require(budget>0,"vertex budget exceeded");budget--;
-                list.push_back({normal,unsigned(m.pos.size())});
-                m.vertex(points[i]);it=list.end()-1;
-            }
-            unsigned index=it->index;
-            m.norm[index]=m.norm[index]+normal;
-            m.idx.push_back(index);
-        }
-    }
+    emit(p,m,budget,points,faces);
     return box;
 }
 }

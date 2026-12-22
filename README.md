@@ -8,7 +8,7 @@
 
 **A local modeling toolkit for mechanical assemblies.** Give an AI agent a recipe, a reference mask and a set of joint limits. Each build returns geometry you can inspect and measurements you can use to revise the design.
 
-[Build the lamp](#build-the-lamp)　·　[Materials](docs/finishes.md)　·　[Motion](docs/contact.md)　·　[Unreal Engine](docs/unreal.md)　·　[All guides](docs/index.md)
+[Build the lamp](#build-the-lamp)　·　[Folded plates](docs/parts.md)　·　[Materials](docs/finishes.md)　·　[Motion](docs/contact.md)　·　[Unreal Engine](docs/unreal.md)　·　[All guides](docs/index.md)
 
 | Model | Measure | Deliver |
 |---|---|---|
@@ -57,6 +57,12 @@ Open **`demo/review.html`**. Click the orange head, try the positive and negativ
 | `demo/assembly/preview.png` | A CPU render of the neutral assembly |
 
 If a required check fails, `assemble.py` prints a JSON failure and leaves the requested output directory absent. Choose a fresh destination for each revision. For contact between samples, run the [additional clearance check](docs/mechanics.md#check-between-poses).
+
+## Read the folds in a drawing
+
+![Same geometry under two lights, with signed angles measured across the cover](docs/folds.png)
+
+[Build this cover](docs/parts.md) and turn the light to follow its two ridges and central valley. Keep the original crop coordinates to compare a single visible plate in the assembly. Move two joints together to check the fit.
 
 ## Finish a surface and check a moving joint
 

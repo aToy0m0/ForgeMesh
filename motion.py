@@ -161,6 +161,14 @@ def joint_limits(spec,groups):
     return result
 
 
+def joint_operation(item,value):
+    """Build an author-space command in degrees or centimeters."""
+    if item["type"]=="hinge":
+        return dict(axis=item["axis"],angle=value)
+    check(item["type"]=="slide","expected a hinge or slide")
+    return dict(move=(unit(vector(item["axis"]))*value).tolist())
+
+
 def enforce(limits,name,axis,angle,shift):
     if angle==0 and not shift.any():
         return
@@ -178,8 +186,9 @@ def enforce(limits,name,axis,angle,shift):
 class Rig:
     @classmethod
     def from_checks(cls,source,checks,inspect=True):
-        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground","anchor","normal_angle_degrees","followers"},
+        check(isinstance(checks,dict) and set(checks)<={"links","limits","poses","struts","ground","anchor","normal_angle_degrees","followers","face_sources"},
               "unknown check specification")
+        check(type(checks.get("face_sources",False)) is bool,"face_sources must be boolean")
         return cls(source,inspect,checks.get("limits"),checks.get("struts",()),
                    checks.get("ground"),checks.get("anchor"),checks.get("followers",{}))
 

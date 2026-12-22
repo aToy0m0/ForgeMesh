@@ -6,6 +6,7 @@
 
 | Task | Guide |
 |---|---|
+| Identify ridges and valleys, then compare a mounted plate | [Folded plates and visible surfaces](parts.md) |
 | Cut a curved seam or edit a material in 3D | [Armor surfaces and metal finishes](finishes.md) |
 | Measure weight transfer and foot drift | [Contact, weight transfer and motion](contact.md) |
 | Shape an assembly and measure motion | [Mechanical assemblies](mechanics.md) |

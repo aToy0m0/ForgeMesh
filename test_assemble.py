@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 from assemble import build
 from parts import Assembly
+from mesh import load
 
 a=Assembly()
 a.material("paint","577082")
@@ -41,6 +42,14 @@ with TemporaryDirectory() as tmp:
             assert not dest.exists()
     assert build(src,folder/"facets",dict(normal_angle_degrees={"seat":0}),
                  preview=False)["ok"]
+    try:
+        build(src,dest,dict(face_sources="false"),preview=False)
+        raise AssertionError("accepted non-boolean option")
+    except ValueError as error:
+        assert "face_sources" in str(error) and not dest.exists()
+    assert build(src,folder/"labels",dict(face_sources=True),preview=False)["ok"]
+    doc,_=load(folder/"labels"/"model.glb")
+    assert doc["meshes"][0]["primitives"][0]["extras"]["forgeMeshFaceSources"]==[["seat_plate",0,12]]
     assert attempt(-30)["ok"]
     assert set(f.name for f in dest.iterdir())=={"report.json","model.glb","pose_raise_arm.glb"}
     assert json.loads((dest/"report.json").read_text())["ok"]

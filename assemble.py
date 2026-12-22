@@ -13,6 +13,8 @@ from studio import Scene
 def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
     checks={} if checks is None else checks
     check(isinstance(steps,int) and steps>0,"positive steps required")
+    face_sources=checks.get("face_sources",False)
+    check(type(face_sources) is bool,"face_sources must be boolean")
     destination=Path(destination)
     check(not destination.exists(),"output directory already exists")
     destination.parent.mkdir(exist_ok=True,parents=True)
@@ -26,7 +28,7 @@ def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
         out=work/"result"
         out.mkdir()
         model=out/"model.glb"
-        groups=Solids(raw).write(model,checks.get("normal_angle_degrees",33))
+        groups=Solids(raw).write(model,checks.get("normal_angle_degrees",33),face_sources=face_sources)
         rig=Rig.from_checks(model,checks)
         links=checks.get("links",[])
         bind=rig.report(1,links)

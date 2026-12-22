@@ -147,6 +147,7 @@ Bounds loft(const J& p,Mesh& m,size_t& budget){
     return box;
 }
 #include "sections.h"
+#include "folded.h"
 struct Glb {
     Doc d;
     Doc::AllocatorType& a=d.GetAllocator();
@@ -225,7 +226,9 @@ int wmain(int argc,wchar_t** argv){
     auto& a=result.GetAllocator();
     string current;
     try{
-        require(argc==2||argc==3,"usage: forge input.json [output.glb]");
+        bool measure=argc>=3&&wstring(argv[argc-1])==L"--measure-folds";
+        int paths=argc-1-int(measure);
+        require(paths==1||paths==2,"usage: forge input.json [output.glb] [--measure-folds]");
         ifstream in(filesystem::path(argv[1]),ios::binary|ios::ate);
         require(in.good()&&in.tellg()<=64000000,"cannot open input or exceeds 64 MB");
         in.seekg(0);
@@ -298,13 +301,17 @@ int wmain(int argc,wchar_t** argv){
             }
             Mesh& mesh=meshes[group][mat];
             auto before=mesh.idx.size();
-            Bounds b=p.HasMember("sections")?sections::build(p,mesh,budget):loft(p,mesh,budget);
+            Bounds b;
+            if(p.HasMember("facets"))b=folded::build(p,mesh,budget);
+            else if(p.HasMember("sections"))b=sections::build(p,mesh,budget);
+            else b=loft(p,mesh,budget);
             unsigned t=unsigned((mesh.idx.size()-before)/3);tris+=t;
             if(!groups.empty())mesh.solids.push_back({current,unsigned(before/3),t});
             J s(rapidjson::kObjectType);
             s.AddMember("id",J(current.c_str(),a),a).AddMember("triangles",t,a);
             if(!groups.empty())s.AddMember("first_triangle",unsigned(before/3),a);
             s.AddMember("size_cm",triple({100*(b.high.x-b.low.x),100*(b.high.z-b.low.z),100*(b.high.y-b.low.y)},a),a);
+            if(measure&&p.HasMember("facets"))s.AddMember("fold",folded::measure(p,a),a);
             stats.PushBack(s,a);
         }
         current="export";
@@ -327,7 +334,7 @@ int wmain(int argc,wchar_t** argv){
                 glb.add(mesh,indices.at(name),meshId);
             }
         }
-        if(argc==3){
+        if(paths==2){
             wstring out=argv[2];
             require(out.ends_with(L".glb")&&!wstring(argv[1]).ends_with(L".glb"),"expected .json input and .glb output");
             glb.save(argv[2]);
