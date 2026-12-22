@@ -118,7 +118,8 @@ class Solids:
                     report.append((name,peer,round(overlap.volume()*1e6,6)))
         return report
 
-    def write(self,path,crease=33):
+    def write(self,path,crease=33,*,face_sources=False):
+        check(type(face_sources) is bool,"face_sources must be boolean")
         angles = crease if isinstance(crease,dict) else dict.fromkeys(self.bodies,crease)
         check(not (angles.keys() - self.bodies.keys()), "unknown normal angle group")
         check(all(type(angle) in (int,float) and 0 <= angle <= 180
@@ -148,13 +149,22 @@ class Solids:
                 if start==stop:
                     continue
                 visible.add(tag)
-                groups.setdefault(self.colors[tag],[]).append(ix[start:stop])
+                groups.setdefault(self.colors[tag],[]).append((tag,ix[start:stop]))
             mesh["primitives"]=[]
             for material,chunks in sorted(groups.items()):
-                unique,index=np.unique(np.vstack(chunks).ravel(),return_inverse=True)
+                unique,index=np.unique(np.vstack([faces for _,faces in chunks]).ravel(),return_inverse=True)
                 attrs=dict(POSITION=append_array(doc,binary,pos[unique],True),NORMAL=append_array(doc,binary,normals[unique]))
-                mesh["primitives"].append(dict(attributes=attrs,indices=append_array(doc,binary,index.astype("<u4")),
-                                               material=int(material)))
+                p=dict(attributes=attrs,indices=append_array(doc,binary,index.astype("<u4")),
+                       material=int(material))
+                if face_sources:
+                    # Each span addresses triangles in this primitive's index buffer.
+                    spans=[]
+                    first=0
+                    for tag,faces in chunks:
+                        spans.append([self.labels[tag],first,len(faces)])
+                        first+=len(faces)
+                    p["extras"]=dict(forgeMeshFaceSources=spans)
+                mesh["primitives"].append(p)
             sources=self.inputs[name]+self.inserts[name]+self.cuts[name]+self.masks[name]
             hidden=[self.labels[b.original_id()] for b in sources if b.original_id() not in visible]
             metrics[name]=dict(triangles=len(ix),volume_cm3=body.volume()*1e6,
@@ -168,10 +178,11 @@ if __name__=="__main__":
     parser.add_argument("source")
     parser.add_argument("output")
     parser.add_argument("--trim",nargs=2,action="append",default=[])
+    parser.add_argument("--face-sources",action="store_true",help="keep the source of each surviving face")
     args=parser.parse_args()
     model=Solids(args.source)
     before=model.overlaps()
     for a,b in args.trim:
         model.recess(a,b)
     print(json.dumps(dict(initial=before,final=model.overlaps(),changes=model.history,
-                          groups=model.write(args.output))))
+                          groups=model.write(args.output,face_sources=args.face_sources))))
