@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from balance import Balance, authored_cm, hull, pressure_track
 from compare import transforms
-from mesh import check
+from mesh import check, save
+from copy import deepcopy
 from motion import Rig
 from present import frame_matrices, save_view
 from rigid import export_rigid, unreal_trs
@@ -34,7 +35,7 @@ def contacts(balance, matrices, offset, sample, planted):
     sample.update(drift_mm=drift,patches_cm=patches)
 
 
-def sample_clip(rig, links, clip, masses=None, slip_mm=.5, contact_mm=.1):
+def sample_clip(rig, links, clip, masses=None, slip_mm=.5, contact_mm=.1, *, local_keys=None):
     check(isinstance(clip,dict) and set(clip)=={"fps","frames"}, "expected fps and frames")
     rate, samples = clip["fps"], clip["frames"]
     check(type(rate) is int and 1<=rate<=120 and isinstance(samples,list) and len(samples)>=3,
@@ -71,6 +72,8 @@ def sample_clip(rig, links, clip, masses=None, slip_mm=.5, contact_mm=.1):
             hi = np.maximum(hi,box[1])
         measured["offset_xy_cm"] = offset.tolist()
         rows.append(measured)
+        if local_keys is not None:
+            local_keys.append([(n["translation"], n.get("rotation", [0,0,0,1])) for n in doc["nodes"]])
         keys.append([unreal_trs(doc["nodes"][j]) for j,_ in transforms(doc)])
         del frame["near_mm"]
         frame.update(step=i,fraction=i/(len(samples)-1),matrices=frame_matrices(doc),balance=measured)
@@ -98,6 +101,51 @@ def sample_clip(rig, links, clip, masses=None, slip_mm=.5, contact_mm=.1):
     return report,rows,frames,keys,preview,bind,[lo.tolist(),hi.tolist()]
 
 
+def animated_glb(path, rig, name, fps, local_keys):
+    """Append glTF node tracks to the bind mesh, in its original parent space."""
+    doc = deepcopy(rig.doc)
+    binary = bytearray(rig.data)
+    samples = []
+    channels = []
+
+    def accessor(values, kind):
+        data = np.asarray(values, dtype="<f4")
+        check(np.isfinite(data).all(), "non-finite animation data")
+        binary.extend(bytes(-len(binary) % 4))
+        view = dict(buffer=0, byteOffset=len(binary), byteLength=data.nbytes)
+        acc = dict(bufferView=len(doc["bufferViews"]), componentType=5126,
+                   count=len(data), type=kind)
+        if kind == "SCALAR":
+            check(np.all(np.diff(data)>0), "animation times exceed float precision")
+            acc.update(min=[float(data[0])], max=[float(data[-1])])
+        doc["bufferViews"].append(view)
+        doc["accessors"].append(acc)
+        binary.extend(data.tobytes())
+        return len(doc["accessors"])-1
+
+    times = accessor(np.arange(len(local_keys))/fps, "SCALAR")
+    for i,node in enumerate(doc["nodes"]):
+        for j,(prop,kind) in enumerate((("translation","VEC3"),("rotation","VEC4"))):
+            track = np.array([row[i][j] for row in local_keys],float)
+            if np.all(track == node.get(prop,[0,0,0,1])):
+                continue
+            if prop == "rotation":
+                # q and -q encode the same orientation. Keep adjacent keys on one hemisphere.
+                for k in range(1,len(track)):
+                    if track[k-1] @ track[k] < 0:
+                        track[k] *= -1
+            channels.append(dict(sampler=len(samples), target=dict(node=i,path=prop)))
+            samples.append(dict(input=times, output=accessor(track,kind), interpolation="LINEAR"))
+    if not channels:
+        # A hold still has a duration.
+        root = doc["scenes"][0]["nodes"][0]
+        offset = [doc["nodes"][root]["translation"]] * len(local_keys)
+        channels.append(dict(sampler=0, target=dict(node=root,path="translation")))
+        samples.append(dict(input=times, output=accessor(offset,"VEC3"), interpolation="LINEAR"))
+    doc["animations"] = [dict(name=name, samplers=samples, channels=channels)]
+    save(path,doc,binary)
+
+
 def export_clip(source, destination, checks, animation, *, name="Motion", language="en",
                 masses=None, slip_mm=.5, contact_mm=.1):
     """Only a passing sampled path becomes a new clip folder."""
@@ -107,7 +155,9 @@ def export_clip(source, destination, checks, animation, *, name="Motion", langua
           "invalid clip name")
     check(language in ("en","ja"),"unknown language")
     rig = Rig.from_checks(source,checks)
-    result = sample_clip(rig,checks.get("links",[]),animation,masses,slip_mm,contact_mm)
+    local_keys = []
+    result = sample_clip(rig,checks.get("links",[]),animation,masses,slip_mm,contact_mm,
+                         local_keys=local_keys)
     report, rows, frames, keys, preview, bind, bounds = result
     if not report["ok"]:
         return report
@@ -119,6 +169,7 @@ def export_clip(source, destination, checks, animation, *, name="Motion", langua
             path.write_text(json.dumps(value,allow_nan=False,separators=(",",":")),encoding="utf-8")
         dump(stage/"report.json",report)
         dump(stage/"balance.json",rows)
+        animated_glb(stage/"motion.glb",rig,name,report["fps"],local_keys)
         pose = dict(name=name,fps=report["fps"],frames=frames)
         save_view(rig,stage/"review.html",checks,language,name,[pose],frames[0],bind,preview,bounds)
         export_rigid(source,stage/"rig",dict(checks,poses={}))

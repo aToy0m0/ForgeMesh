@@ -42,8 +42,11 @@ For walking, keep a support foot fixed in world space. Shift the mass center tow
 |---|---|
 | `report.json` | Frame rate, elapsed time between first and last key, minimum margins and peak slip |
 | `balance.json` | Contact vertices as hulls, floor adjustment, mass center, pressure estimate and horizontal drift per frame |
+| `motion.glb` | The bind meshes with one glTF animation. Play it in a viewer that supports node animation. |
 | `review.html` | Offline playback, contact chart, per-part isolation and sections |
 | `rig/rig.json` | Checked actor keys and original rate for `make_sequence`. Pass the enclosing `rig` directory to `import_rigid`. |
+
+`motion.glb` stores one local translation or quaternion rotation track per changed property. The keys use seconds and LINEAR interpolation. A stationary hold keeps its duration with a constant root track. Keep the original assembly and clip JSON for editing. Foot contacts, joint limits and test results stay in the accompanying files. For Unreal Sequencer, use the separate `rig` directory.
 
 The drift check records the initial contact vertices when a foot lands and follows those same vertices until lift-off. Default tolerance is 0.5 mm. A rolling foot may exceed this planted-foot limit. The pressure estimate uses centered finite differences and the point-mass expression `c_xy - c_z * a_xy / (g + a_z)` in centimeters. The endpoints have no acceleration estimate. Nonpositive effective gravity at an interior sample fails the check.
 
