@@ -1,6 +1,8 @@
 from tempfile import TemporaryDirectory
 from pathlib import Path
 import json
+from datetime import datetime, timedelta
+from hashlib import sha256
 from assemble import build
 from parts import Assembly
 from mesh import load
@@ -21,7 +23,11 @@ with TemporaryDirectory() as tmp:
         check=dict(limits=limits,links=[["arm","seat",20]],
                    poses=dict(raise_arm=dict(arm=dict(axis=[0,1,0],angle=angle))))
         return build(src,dest,check,steps=2,strict=True,preview=False)
+    history=folder/"history"
     invalid=attempt(180)
+    first,=history.iterdir()
+    assert json.loads((first/"log.json").read_text())["status"]=="rejected"
+    assert (first/"model.glb").is_file()
     assert not dest.exists() and invalid["failures"]==["pose_raise_arm"]
     bad=invalid["poses"]["raise_arm"]["violations"]
     assert len(bad)==1 and bad[0]["step"]==1
@@ -51,6 +57,17 @@ with TemporaryDirectory() as tmp:
     doc,_=load(folder/"labels"/"model.glb")
     assert doc["meshes"][0]["primitives"][0]["extras"]["forgeMeshFaceSources"]==[["seat_plate",0,12]]
     assert attempt(-30)["ok"]
+    previous=set(history.iterdir())
+    assert any(json.loads((p/"log.json").read_text())["status"]=="error" for p in previous)
+    assert build(src,folder/"again",dict(links=[["arm","seat",20]]),preview=False)["ok"]
+    current,=set(history.iterdir())-previous
+    log=json.loads((current/"log.json").read_text())
+    assert log["status"]=="passed" and "-JST-" in current.name
+    for key in ("started_at_jst","finished_at_jst"):
+        assert datetime.fromisoformat(log[key]).utcoffset()==timedelta(hours=9)
+    assert sha256((folder/"again/model.glb").read_bytes()).hexdigest()==log["model_sha256"]
+    assert (current/"recipe.json").read_bytes()==src.read_bytes()
+    assert (current/"model.glb").read_bytes()==(folder/"again/model.glb").read_bytes()
     assert set(f.name for f in dest.iterdir())=={"report.json","model.glb","pose_raise_arm.glb"}
     assert json.loads((dest/"report.json").read_text())["ok"]
     try:

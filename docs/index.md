@@ -20,3 +20,13 @@
 ![From an editable source through inspection to export](pipeline.png)
 
 [Editable diagram](pipeline.drawio)　·　[Dependency notice](../NOTICE.txt)
+
+## Assembly history
+
+Each assembly in `assemble.py` or `project.py` gets a separate folder in `history/` beside the requested output. Choose a fresh output name per run. Folder names include the Japan local time and a unique suffix.
+
+- `log.json` records start and end times in JST (+09:00), the assembly status and the SHA-256 of any generated GLB.
+- `recipe.json` and `checks.json` capture the inputs. Each snapshot retains `model.glb` once generated and `report.json` once checks finish. Use rejected models for diagnosis only.
+- A passing assembly does not certify subsequent Unreal exports. Argument errors before assembly and direct calls to `forge.exe` are outside this history.
+
+Keep history local and out of release packages. It can include private designs and error messages. Monitor free space as snapshots are never pruned automatically.

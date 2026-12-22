@@ -4,19 +4,29 @@ import json
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from shutil import copyfile
+from build_history import revision, write_json
 from mesh import check, save
 from motion import Rig
 from solid import Solids
 from studio import Scene
 
 
-def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
+def build(recipe,destination,checks=None,steps=12,strict=False,preview=True,*,history=None):
     checks={} if checks is None else checks
+    destination=Path(destination)
+    check(not destination.exists(),"output directory already exists")
+    root=destination.parent/"history" if history is None else Path(history)
+    check(not root.resolve().is_relative_to(destination.resolve()),"history inside output")
+    with revision(root,recipe,checks,steps=steps,strict=strict,preview=preview) as snapshot:
+        return _build(snapshot,destination,checks,steps,strict,preview)
+
+
+def _build(snapshot,destination,checks,steps,strict,preview):
+    recipe=snapshot/"recipe.json"
     check(isinstance(steps,int) and steps>0,"positive steps required")
     face_sources=checks.get("face_sources",False)
     check(type(face_sources) is bool,"face_sources must be boolean")
-    destination=Path(destination)
-    check(not destination.exists(),"output directory already exists")
     destination.parent.mkdir(exist_ok=True,parents=True)
     with TemporaryDirectory(dir=destination.parent) as tmp:
         work=Path(tmp)
@@ -29,6 +39,7 @@ def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
         out.mkdir()
         model=out/"model.glb"
         groups=Solids(raw).write(model,checks.get("normal_angle_degrees",33),face_sources=face_sources)
+        copyfile(model,snapshot/"model.glb")
         rig=Rig.from_checks(model,checks)
         links=checks.get("links",[])
         bind=rig.report(1,links)
@@ -60,6 +71,7 @@ def build(recipe,destination,checks=None,steps=12,strict=False,preview=True):
                 save(out/("pose_"+name+".glb"),*pair)
         result=dict(ok=not failures,failures=failures,bind=bind,
                     groups=groups,poses=poses,no_surviving_faces=hidden)
+        write_json(snapshot/"report.json",result)
         if failures:
             return result
         if preview:

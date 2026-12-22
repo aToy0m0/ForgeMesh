@@ -42,7 +42,7 @@ def package(destination,*,recipe=None,checks=None,name="Assembly",steps=24,
         else:
             spec=json.loads(Path(checks).read_text(encoding="utf-8-sig"))
         parts=folder/"assembly"
-        assembly=build(recipe,parts,spec,steps,strict=True)
+        assembly=build(recipe,parts,spec,steps,strict=True,history=destination.parent/"history")
         if not assembly["ok"]:
             return dict(ok=False,stage="assembly",report=assembly)
         source=parts/"model.glb"

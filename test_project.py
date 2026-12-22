@@ -13,6 +13,9 @@ with TemporaryDirectory() as tmp:
     assert not result["viewer"]["flagged_steps"]
     assert json.loads((dest/"summary.json").read_text())==result
     assert (dest/"assembly/model.glb").is_file() and (dest/"rig/rig.json").is_file()
+    snapshot,=(root/"history").iterdir()
+    assert (snapshot/"model.glb").read_bytes()==(dest/"assembly/model.glb").read_bytes()
+    assert not (dest/"history").exists()
     page=(dest/"review.html").read_text(encoding="utf8")
     assert "id=\"explode\"" in page and (dest/"SM_Lamp.glb").is_file()
     for args in [dict(name="../escape"),dict(steps=0),dict(checks=dest/"checks.json"),

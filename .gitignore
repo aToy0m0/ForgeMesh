@@ -127,3 +127,5 @@
 !/.agents/skills/forgemesh-mecha/references/seat.png
 !/.agents/skills/forgemesh-mecha/references/turnaround.png
 !/docs/posed.png
+!/build_history.py
+**/history/
