@@ -43,6 +43,11 @@ with TemporaryDirectory() as tmp:
         return np.asarray(scene.render(size=(132,138),rays=0,threads=n))
     assert np.array_equal(render(second,1),render(second,2))
     assert not np.array_equal(render(first,1),render(second,1))
+    def soft(scene,n):
+        return np.asarray(scene.render(size=(132,138),rays=0,threads=n,lighting="softbox"))
+    assert np.array_equal(soft(second,1),soft(second,2))
+    assert not np.array_equal(soft(first,1),soft(second,1))
+    assert not np.array_equal(soft(second,1),render(second,1))
     alt=root/"brushed.glb"
     finish(source,alt,dict(paint=dict(pattern="brushed",relief=1)),64)
     assert not np.array_equal(render(first,1),render(Scene(alt),1))

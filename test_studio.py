@@ -14,11 +14,18 @@ with TemporaryDirectory() as tmp:
     path=Path(tmp)/"probe"
     a.export(path)
     scene=Scene(path.with_suffix(".glb"))
-    def render(view,threads):
+    def render(view,threads,**opts):
         return np.asarray(scene.render(view,(144,106),rays=3,ground=True,
-                                       threads=threads,aa=2))
+                                       threads=threads,aa=2,**opts))
     front=render((1,.7,.3),1)
     assert np.array_equal(front,render((1,.7,.3),2))
+    assert np.array_equal(front,render((1,.7,.3),1,lighting="classic"))
+    soft=render((1,.7,.3),1,lighting="softbox")
+    assert np.array_equal(soft,render((1,.7,.3),3,lighting="softbox"))
+    assert np.array_equal(soft[0,0],front[0,0])
+    assert np.mean(np.abs(soft.astype(float)-front))>1
+    with np.testing.assert_raises(ValueError):
+        scene.render(lighting="unexpected")
     above=render((0,0,1),1)
     assert above.shape==(106,144,3)
     assert np.mean(np.abs(above.astype(float)-front))>8
