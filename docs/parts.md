@@ -55,7 +55,10 @@ These measurements describe the source faces before boolean operations. The norm
 ```bat
 python studio.py cover/model.glb cover/key.png --eye 1 0.46 0.59 --lighting softbox --light-angle -40 --size 692 422 --aa 2 --rays 12
 python studio.py cover/model.glb cover/return.png --eye 1 0.46 0.59 --lighting softbox --light-angle 145 --size 692 422 --aa 2 --rays 12
+python studio.py cover/model.glb cover/strip.png --eye 1 0.46 0.59 --lighting strip --light-angle 145 --size 692 422 --aa 2 --rays 12
 ```
+
+The strip preset adds two narrow, reflected light panels to the softbox. Change the angle and track the bright band as it crosses a bend. Its position follows the shaded normal, and rough paint spreads and weakens the reflection. With rays enabled a blocked mirror ray hides the band. A bright stripe alone does not identify a ridge. Use the signed turn and a cut through the finished part to tell which way it folds.
 
 The key rotates counterclockwise in screen degrees. Keep the camera fixed. After solid operations, check the group's [normal split angle](finishes.md) if a geometric fold looks smooth.
 

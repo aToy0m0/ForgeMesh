@@ -55,7 +55,10 @@ Solids(out / "source.glb").write(out / "model.glb", face_sources=True)
 ```bat
 python studio.py cover/model.glb cover/key.png --eye 1 0.46 0.59 --lighting softbox --light-angle -40 --size 692 422 --aa 2 --rays 12
 python studio.py cover/model.glb cover/return.png --eye 1 0.46 0.59 --lighting softbox --light-angle 145 --size 692 422 --aa 2 --rays 12
+python studio.py cover/model.glb cover/strip.png --eye 1 0.46 0.59 --lighting strip --light-angle 145 --size 692 422 --aa 2 --rays 12
 ```
+
+`strip` では広い光に細長い二つの光源の反射が加わります。角度を変えると、面を描くときの法線に従って反射の筋が動きます。表面を粗くすると反射は広がって弱まり、レイを有効にすると反射方向に物がある場所では消えます。白い筋だけでは山か谷かを判断できません。角度の符号と、組み立てた部品の断面も確認してください。
 
 主光源は画面内で反時計回りに回転します。カメラは固定します。組み立て後に稜線が丸く見えたら、グループごとの[法線を分ける角度](finishes.md)も確認してください。
 
