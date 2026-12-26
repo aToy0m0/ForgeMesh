@@ -2,7 +2,7 @@
 import numpy as np
 from scipy import ndimage as nd
 from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import maximum_bipartite_matching
+from scipy.sparse.csgraph import maximum_flow
 from skimage.segmentation import watershed
 from field import boundaries
 
@@ -23,9 +23,14 @@ def matched_pixels(pred, truth):
     cand = np.stack([ids[y+i,x+j] for i,j in
                      ((1,1),(0,1),(1,0),(2,1),(1,2),(0,0),(0,2),(2,0),(2,2))],axis=1)
     row, col = np.where(cand >= 0)
-    graph = csr_matrix((np.ones(len(row),dtype=np.uint8),(row,cand[row,col])),
-                       shape=(len(x), int(truth.sum())))
-    return int((maximum_bipartite_matching(graph,perm_type="column") >= 0).sum())
+    # Unit network: source -> predicted -> reference -> sink.
+    # Dinic avoids pathological augmenting-path search on dense grid masks.
+    n, m = len(x), int(truth.sum())
+    source, sink = n+m, n+m+1
+    u = np.r_[np.full(n, source),row,n+np.arange(m)]
+    v = np.r_[np.arange(n),n+cand[row,col],np.full(m,sink)]
+    graph = csr_matrix((np.ones(len(u),dtype=np.int32),(u,v)),shape=(sink+1,sink+1))
+    return int(maximum_flow(graph,source,sink,method="dinic").flow_value)
 
 
 def edge_metrics(pred, truth):
