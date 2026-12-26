@@ -1,4 +1,4 @@
-// CPU orthographic studio: depth-tested triangles, soft shadows and local occlusion.
+// CPU studio: depth-tested triangles, soft shadows and local occlusion.
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
@@ -141,16 +141,21 @@ void texture(Pixel& pixel,Color& material,const Mapping& m,const Sample* atlas,i
 }
 struct Camera {
     P center,right,down,eye;
-    float scale;
+    float scale,distance;
     int w,h;
-    P map(P p)const{
+    P map(P p,float& q)const{
         P s=p-center;
-        return {s.dot(right)*scale+w*.5f,s.dot(down)*scale+h*.5f,s.dot(eye)};
+        float z=s.dot(eye);
+        // Zero marks a vertex on or beyond the pinhole plane.
+        q=distance==0 ? 1.f : (z<distance ? distance/(distance-z) : 0.f);
+        return {s.dot(right)*scale*q+w*.5f,s.dot(down)*scale*q+h*.5f,z};
     }
-    void draw(const Tri& t,int index,vector<Pixel>& pixels)const{
-        P a=map(t.a.p),b=map(t.b.p),c=map(t.c.p),ab=b-a,ac=c-a;
+    bool draw(const Tri& t,int index,vector<Pixel>& pixels)const{
+        float qa,qb,qc;
+        P a=map(t.a.p,qa),b=map(t.b.p,qb),c=map(t.c.p,qc),ab=b-a,ac=c-a;
         float det=ab.x*ac.y-ab.y*ac.x;
-        if(det>=-1e-8f)return;
+        if(distance>0 && (!isfinite(det)||min({qa,qb,qc})<=0))return false;
+        if(det>=-1e-8f)return true;
         P face=(t.b.p-t.a.p).cross(t.c.p-t.a.p).unit();
         int l=int(clamp(min({a.x,b.x,c.x}),0.f,float(w)));
         int r=int(clamp(max({a.x,b.x,c.x})+1,0.f,float(w)));
@@ -161,11 +166,18 @@ struct Camera {
             float v=(ab.x*(y+.5f-a.y)-ab.y*(x+.5f-a.x))/det;
             float s=1-u-v;
             if(min({u,v,s})<-1e-6f)continue;
+            if(distance>0){
+                // Convert screen barycentrics to surface weights for depth, normals and UVs.
+                s=max(s,0.f)*qa;u=max(u,0.f)*qb;v=max(v,0.f)*qc;
+                float sum=s+u+v;
+                s/=sum;u/=sum;v/=sum;
+            }
             auto& pixel=pixels[w*y+x];
             float z=a.z+ab.z*u+ac.z*v;
             if(z<=pixel.depth)continue;
             pixel={z,t.a.p*s+t.b.p*u+t.c.p*v,(t.a.n*s+t.b.n*u+t.c.n*v).unit(),face,index,u,v};
         }
+        return true;
     }
 };
 float rand01(uint32_t& state){
@@ -193,9 +205,11 @@ P panels(P reflection,P right,P up,P view,float rough){
 P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int rays,
         unsigned seed,float radius,bool floor,P background,int lighting,P softKey,P stripAxis){
     bool softbox=lighting!=0;
-    P n=p.normal,v=cam.eye;
+    P n=p.normal;
+    // Only the view varies per fragment. The studio lights stay fixed in camera space.
+    P v=cam.distance>0?(cam.eye-(p.point-cam.center)*(1.f/cam.distance)).unit():cam.eye;
     P right=cam.right,up=cam.down*(-1.f);
-    P key=(v*.86f+right*(-1.3f)+P{0,0,2.5f}+up*.35f).unit();
+    P key=(cam.eye*.86f+right*(-1.3f)+P{0,0,2.5f}+up*.35f).unit();
     if(softbox)key=softKey;
     P cross=(abs(n.z)<.9f?P{0,0,1}:P{1,0,0}).cross(n).unit(),other=n.cross(cross);
     P offset=p.point+p.geometric*(radius*1.e-4f);
@@ -230,8 +244,8 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
     P diffuse=P{.76f,.84f,1.f}*(.34f+.18f*n.z)+P{1,.94f,.87f}*(1.12f*ndl*(.08f+.92f*sun));
     P reflect=n*(2*n.dot(v))-v;
     float shine=1.f-m.rough;
-    float strip=powf(sat(reflect.dot((right*.38f+up*.84f-v*.34f).unit())),8+36*shine);
-    float rim=powf(sat(n.dot((right*.67f+up*.67f-v*.46f).unit())),4.f);
+    float strip=powf(sat(reflect.dot((right*.38f+up*.84f-cam.eye*.34f).unit())),8+36*shine);
+    float rim=powf(sat(n.dot((right*.67f+up*.67f-cam.eye*.46f).unit())),4.f);
     float glint=powf(sat(n.dot((key+v).unit())),10+120*shine*shine);
     float fresnel=powf(1-sat(v.dot(n)),4.f);
     P spec=P{1,.91f,.8f}*(glint*sun*(.13f+.44f*shine))+
@@ -240,7 +254,7 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
     float metal=sat(m.metal),gloss=sat(1.f-m.rough);
     P white{1,1,1};
     P response=m.albedo*(metal*.96f)+white*(.04f+.12f*fresnel);
-    P reflection=panels(reflect,right,up,v,m.rough)*response;
+    P reflection=panels(reflect,right,up,cam.eye,m.rough)*response;
     float polished=gloss*gloss*metal;
     if(softbox){
         // Broad key plus frontal fill. Preserve low-contrast changes of plane in pale paint.
@@ -254,7 +268,7 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
         if(lighting==2){
             // A pair of tall, narrow light panels. Measure the mirror direction
             // in the rotated camera basis to track each change of normal.
-            float x=reflect.dot(stripAxis),z=reflect.dot(v);
+            float x=reflect.dot(stripAxis),z=reflect.dot(cam.eye);
             float width=.048f+.36f*m.rough*m.rough;
             float distance=min(abs(x-.24f),abs(x+.64f));
             float band=expf(-.5f*distance*distance/(width*width))*sat(4.f*z);
@@ -267,11 +281,10 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
     return (m.albedo*diffuse*(1.f-.72f*polished)+spec*strength+
             reflection*(.035f+1.34f*polished))*(.13f+.87f*ao)+m.glow;
 }
-}
-extern "C" __declspec(dllexport) int studio_capture(const Tri* tris,const Color* mats,int count,
+int render(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
     const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting,float angle,
-    int32_t* triangle,float* depth,P* geometric){
+    int32_t* triangle,float* depth,P* geometric,float distance){
     if(!tris||!mats||!params||!output||count<=0||w<=0||h<=0||w>12000||h>12000||
        int64_t(w)*h>30000000||!(scale>0)||!isfinite(scale)||rays<0||rays>512)return 1;
     if(lighting<0||lighting>2||!isfinite(angle))return 1;
@@ -283,7 +296,7 @@ extern "C" __declspec(dllexport) int studio_capture(const Tri* tris,const Color*
         }
     }
     try{
-        Camera cam{params[0],params[1],params[2],params[3],scale,w,h};
+        Camera cam{params[0],params[1],params[2],params[3],scale,distance,w,h};
         // Rotate the key in the camera plane. This changes neither the camera nor the fill.
         float c=cosf(angle),s=sinf(angle);
         P stripAxis=cam.right*c-cam.down*s;
@@ -292,7 +305,7 @@ extern "C" __declspec(dllexport) int studio_capture(const Tri* tris,const Color*
         Tree tree;
         for(int i=0;i<count;i++){
             const auto& t=tris[i];
-            cam.draw(t,i,pixels);
+            if(!cam.draw(t,i,pixels))return 2;
             if(rays)tree.items.push_back({t.a.p,t.b.p-t.a.p,t.c.p-t.a.p,(t.a.p+t.b.p+t.c.p)*(1.f/3)});
         }
         if(rays)tree.build(0,count);
@@ -329,6 +342,22 @@ extern "C" __declspec(dllexport) int studio_capture(const Tri* tris,const Color*
         shadeRows(0);
         return 0;
     }catch(...){return 1;}
+}
+}
+extern "C" __declspec(dllexport) int studio_perspective(const Tri* tris,const Color* mats,int count,
+    const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
+    const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting,float angle,
+    int32_t* triangle,float* depth,P* geometric,float distance){
+    if(!isfinite(distance)||distance<=0||floor)return 1;
+    return render(tris,mats,count,params,scale,w,h,rays,floor,threads,output,
+                  mappings,atlas,size,layers,lighting,angle,triangle,depth,geometric,distance);
+}
+extern "C" __declspec(dllexport) int studio_capture(const Tri* tris,const Color* mats,int count,
+    const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
+    const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting,float angle,
+    int32_t* triangle,float* depth,P* geometric){
+    return render(tris,mats,count,params,scale,w,h,rays,floor,threads,output,
+                  mappings,atlas,size,layers,lighting,angle,triangle,depth,geometric,0.f);
 }
 extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,

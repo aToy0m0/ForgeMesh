@@ -175,3 +175,4 @@
 !/vision/ceres/solve.cpp
 !/vision/reprojection.py
 !/vision/test_reprojection.py
+!/test_perspective.py

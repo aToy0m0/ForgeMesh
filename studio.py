@@ -18,6 +18,8 @@ float_ptr=ct.POINTER(ct.c_float)
 native_studio.studio_lit.argtypes=[f32,f32,ct.c_int,f32,ct.c_float]+[ct.c_int]*5+[
     f32,float_ptr,float_ptr,ct.c_int,ct.c_int,ct.c_int,ct.c_float]
 native_studio.studio_lit.restype=ct.c_int
+id_ptr=ct.POINTER(ct.c_int32)
+capture_types=native_studio.studio_lit.argtypes+[id_ptr,float_ptr,float_ptr]
 
 
 def zup(v):
@@ -107,13 +109,23 @@ class Scene:
 
     def render(self,eye=(1,.8,.42),size=(960,960),rays=4,aa=1,ground=False,
                bg="e0e5e9",center=None,scale=None,margin=.09,up=None,threads=None,
-               lighting="classic",light_angle=0,*,capture=False):
+               lighting="classic",light_angle=0,*,capture=False,distance=None):
         """With capture=True return (RGB, maps) for one sample per pixel.
+
+        By default projection is orthographic. Set distance in meters for a
+        pinhole at center + distance * unit(eye). Scale is pixels per meter
+        on the plane through center perpendicular to eye. All vertices must
+        be in front of the pinhole. Ground shadows require orthographic mode.
 
         Masks use triangle >= 0. Depth is signed meters toward the eye relative
         to the camera center. Geometric normals are in world Z-up coordinates.
         """
         check(not capture or aa==1,"capture requires aa=1")
+        if distance is not None:
+            check(not ground,"ground requires orthographic projection")
+            distance=ct.c_float(distance).value
+            check(np.isfinite(distance) and distance>0,"distance must be finite and positive")
+            check(hasattr(native_studio,"studio_perspective"),"rebuild studio.dll for perspective")
         check(lighting in LIGHTS,"unknown lighting preset")
         check(np.isfinite(light_angle) and (lighting!="classic" or light_angle==0),
               "light_angle requires softbox or strip lighting and finite degrees")
@@ -131,7 +143,13 @@ class Scene:
             if center is None:
                 center=(lo+hi)*.5@axes
             if scale is None:
-                scale=(1-margin)*min(np.array(size)/np.maximum(hi[:2]-lo[:2],1e-9))
+                span=hi[:2]-lo[:2]
+                if distance is not None:
+                    extent-=np.asarray(center)@axes.T
+                    check(np.all(extent[:,2]<distance),"mesh reaches or crosses the camera plane")
+                    projected=extent[:,:2]/(1-extent[:,2:]/distance)
+                    span=2*np.max(np.abs(projected),axis=0)
+                scale=(1-margin)*min(np.array(size)/np.maximum(span,1e-9))
         bg=np.array(bytes_to_rgb(bg))**2.2
         params=np.ascontiguousarray([center,right,down,eye,bg],dtype="f4")
         check(params.shape==(5,3) and np.isfinite(params).all() and 0<scale<1e8,"invalid camera")
@@ -145,15 +163,20 @@ class Scene:
         args=(self.triangles,self.materials,len(self.triangles),params,scale*aa,w,h,
               rays,int(ground),threads,arr,*surfaces,LIGHTS.index(lighting),
               np.deg2rad(light_angle%360))
+        buffers=(None,None,None)
         if capture:
             ids=np.empty((h,w),dtype=np.int32)
             depth=np.empty((h,w),dtype="f4")
             normals=np.empty_like(arr)
-            func=native_studio.studio_capture
-            func.argtypes=native_studio.studio_lit.argtypes+[
-                np.ctypeslib.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),f32,f32]
-            func.restype=ct.c_int
-            ret=func(*args,ids,depth,normals)
+            buffers=(ids.ctypes.data_as(id_ptr),depth.ctypes.data_as(float_ptr),
+                     normals.ctypes.data_as(float_ptr))
+        if distance is not None:
+            native_studio.studio_perspective.argtypes=capture_types+[ct.c_float]
+            ret=native_studio.studio_perspective(*args,*buffers,distance)
+            check(ret!=2,"mesh reaches or crosses the camera plane or projection overflowed")
+        elif capture:
+            native_studio.studio_capture.argtypes=capture_types
+            ret=native_studio.studio_capture(*args,*buffers)
         else:
             ret=native_studio.studio_lit(*args)
         check(ret==0,"renderer failed")
@@ -161,8 +184,11 @@ class Scene:
         arr[bright]=1-.18*np.exp(-((arr[bright]-.82)/.18))
         img=Image.fromarray((np.maximum(arr,0)**(1/2.2)*255+.5).astype("u1"))
         if capture:
-            return img,dict(triangle=ids,depth=depth,normal=normals,
-                            axes=axes,scale=float(scale),center=np.asarray(center))
+            maps=dict(triangle=ids,depth=depth,normal=normals,
+                      axes=axes,scale=float(scale),center=np.asarray(center))
+            if distance is not None:
+                maps["distance"]=distance
+            return img,maps
         return img.resize(size,Image.Resampling.LANCZOS) if aa!=1 else img
 
 
