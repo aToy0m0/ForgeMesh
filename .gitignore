@@ -143,3 +143,5 @@
 !/vision/test_links.py
 !/vision/bundle.py
 !/vision/test_bundle.py
+!/vision/panels.py
+!/vision/test_panels.py

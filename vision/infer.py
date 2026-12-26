@@ -7,7 +7,7 @@ from PIL import Image, ImageOps
 import torch
 from field import network, probabilities
 from measure import segment
-from links import connected,cut_maps
+import panels
 from train import digest
 
 
@@ -38,9 +38,9 @@ def infer(folder,image,out,device="cpu"):
     if not mask.any() or min(mask.shape)<4:
         raise ValueError("need a nonempty foreground and at least four pixels per side")
     if "cut" in info["regions"]:
-        probs=cut_maps(nets,a[None,:,:,:3],mask[None])[0]
+        probs=panels.maps(nets,a[None,:,:,:3],mask[None],info["regions"].get("multiview",False))[0]
         score=probs[0]
-        labels=connected(probs[1:],mask,info["regions"]["cut"])
+        labels=panels.split(probs,mask,info["regions"])
     else:
         score=predict(nets,a[None,:,:,:3],mask[None])[0]
         labels=segment(score,mask,info["regions"])

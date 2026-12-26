@@ -6,6 +6,7 @@ import shutil
 from tempfile import TemporaryDirectory
 import numpy as np
 import torch
+import panels
 from field import network, boundaries, tune_threshold
 from infer import predict
 from links import calibrate_cuts, cut_maps
@@ -52,7 +53,7 @@ def pack(output, splits):
         dst.rename(output)
 
 
-def calibrate(archive, runs, out):
+def calibrate(archive, runs, out, isolated=False):
     """Calibrate a single completed run or a same-arm ensemble on validation only."""
     if out.exists():
         raise FileExistsError(out)
@@ -84,7 +85,16 @@ def calibrate(archive, runs, out):
         model.load_state_dict(torch.load(f,map_location="cpu",weights_only=True))
         nets.append(model.eval())
         members.append(meta["weights"])
-    if arm.startswith("links-"):
+    if isolated:
+        if not arm.startswith("links-"):
+            raise ValueError("isolated panels require a directional model")
+        choices=[]
+        for augment in (False,True):
+            prob=panels.maps(nets,x,y>0,augment)
+            best,_=panels.calibrate(prob,y,augment)
+            choices.append((best,prob[:,0]))
+        regions,p=max(choices,key=lambda item:item[0]["validation_pq"])
+    elif arm.startswith("links-"):
         p=cut_maps(nets,x,y>0)
         regions,_=calibrate_cuts(p[:,1:],y)
         p=p[:,0]
@@ -115,8 +125,9 @@ if __name__=="__main__":
     fit.add_argument("archive",type=Path)
     fit.add_argument("output",type=Path)
     fit.add_argument("runs",nargs="+",type=Path)
+    fit.add_argument("--isolated",action="store_true")
     args=cli.parse_args()
     if args.operation=="pack":
         pack(args.output,[getattr(args,k) for k in keys])
     else:
-        print(calibrate(args.archive,args.runs,args.output))
+        print(calibrate(args.archive,args.runs,args.output,args.isolated))
