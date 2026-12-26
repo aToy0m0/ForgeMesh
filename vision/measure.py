@@ -1,0 +1,107 @@
+"""Geometric edge and visible-region evaluation. All scores are per image."""
+import numpy as np
+from scipy import ndimage as nd
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import maximum_bipartite_matching
+from skimage.segmentation import watershed
+from field import boundaries
+
+
+def f1(tp, predicted, actual):
+    if not predicted and not actual:
+        return 1.
+    return 2. * tp / (predicted + actual)
+
+
+def matched_pixels(pred, truth):
+    """Maximum-cardinality matching in a 3x3 neighborhood, including the center."""
+    if not pred.any() or not truth.any():
+        return 0
+    y, x = np.where(pred)
+    ids = np.full((truth.shape[0]+2,truth.shape[1]+2), -1, dtype=np.int32)
+    ids[1:-1,1:-1][truth] = np.arange(truth.sum(),dtype=np.int32)
+    cand = np.stack([ids[y+i,x+j] for i,j in
+                     ((1,1),(0,1),(1,0),(2,1),(1,2),(0,0),(0,2),(2,0),(2,2))],axis=1)
+    row, col = np.where(cand >= 0)
+    graph = csr_matrix((np.ones(len(row),dtype=np.uint8),(row,cand[row,col])),
+                       shape=(len(x), int(truth.sum())))
+    return int((maximum_bipartite_matching(graph,perm_type="column") >= 0).sum())
+
+
+def edge_metrics(pred, truth):
+    a,b = int(pred.sum()),int(truth.sum())
+    tp = int((pred & truth).sum())
+    loose = matched_pixels(pred,truth)
+    return dict(f1=f1(tp,a,b),bf1=f1(loose,a,b),precision=tp/a if a else float(not b),
+                recall=tp/b if b else float(not a),coverage=a,targets=b,
+                edge_tp=tp,edge_tp1=loose)
+
+
+def partition(p, mask, threshold, gap, fraction):
+    """Seed low-response interiors and flood foreground only. No requested count."""
+    field = nd.maximum_filter(p,3) if gap else p
+    seeds, n = nd.label(mask & (field < threshold))
+    sizes = np.bincount(seeds.ravel())
+    good = sizes >= max(2, round(fraction * mask.sum()))
+    good[0] = False
+    seeds[~good[seeds]] = 0
+    # A disconnected silhouette without seeds remains its own region.
+    cc, count = nd.label(mask)
+    uncovered = np.ones(count+1, bool)
+    uncovered[0] = False
+    uncovered[cc[seeds>0]] = False
+    missing = uncovered[cc]
+    seeds[missing] = n + cc[missing]
+    return watershed(p, markers=seeds, connectivity=1, mask=mask)
+
+
+def region_iou(pred, truth):
+    """Rows = reference regions, columns = predictions. Require identical support."""
+    mask = truth > 0
+    if not mask.any() or not np.array_equal(pred>0, mask):
+        raise ValueError("region supports must agree and be nonempty")
+    a, ref, sizes = np.unique(truth[mask],return_inverse=True,return_counts=True)
+    b, est, areas = np.unique(pred[mask],return_inverse=True,return_counts=True)
+    common = np.bincount(ref*len(b)+est, minlength=len(b)*len(a)).reshape(len(a),len(b))
+    iou = common/(sizes[:,None]+areas[None,:]-common)
+    return a, b, iou, sizes
+
+
+def region_metrics(pred, truth):
+    a,b,iou,sizes = region_iou(pred,truth)
+    hit = iou > .5
+    # A strict majority cannot hold for two disjoint regions on either side.
+    if hit.sum(0).max() > 1 or hit.sum(1).max() > 1:
+        raise ValueError("overlapping assignments")
+    matched = int(hit.sum())
+    large = sizes >= .01*sizes.sum()
+    return dict(pq=float(2*iou[hit].sum()/(len(a)+len(b))),
+                rq=f1(matched,len(a),len(b)),matches=matched,
+                true_regions=len(a),pred_regions=len(b),
+                large_hits=int(hit[large].sum()),large_count=int(large.sum()))
+
+
+def calibrate_regions(prob, faces):
+    """Use validation frames only. Score counts every visible region."""
+    trials = []
+    for gap in [False,True]:
+        for fraction in [.001,.007]:
+            for t in [.15,.3,.45,.6,.75]:
+                scores = []
+                for p, y in zip(prob,faces):
+                    pred = partition(p,y>0,t,gap,fraction)
+                    scores.append(region_metrics(pred,y)["pq"])
+                trials.append(dict(threshold=t,gap=gap,fraction=fraction,
+                                   validation_pq=float(np.mean(scores))))
+    return max(trials,key=lambda a:a["validation_pq"]), trials
+
+
+def segment(p,mask,config):
+    return partition(p,mask,config["threshold"],config["gap"],config["fraction"])
+
+
+def measure(p,y,threshold,config):
+    mask = y>0
+    result = edge_metrics((p>threshold)&mask,boundaries(y))
+    result.update(region_metrics(segment(p,mask,config),y))
+    return result

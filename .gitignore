@@ -136,3 +136,6 @@
 !/vision/train.py
 !/vision/field.py
 !/vision/test_training.py
+!/vision/measure.py
+!/vision/infer.py
+!/vision/test_measure.py
