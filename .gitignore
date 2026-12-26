@@ -159,3 +159,5 @@
 !/vision/turntable.py
 !/vision/turntable.html
 !/vision/test_turntable.py
+!/vision/mask_review.py
+!/vision/test_mask_review.py
