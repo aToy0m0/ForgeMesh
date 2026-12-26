@@ -7,6 +7,7 @@ from PIL import Image, ImageOps
 import torch
 from field import network, probabilities
 from measure import segment
+from links import connected,cut_maps
 from train import digest
 
 
@@ -36,8 +37,13 @@ def infer(folder,image,out,device="cpu"):
     mask=a[:,:,3]>0
     if not mask.any() or min(mask.shape)<4:
         raise ValueError("need a nonempty foreground and at least four pixels per side")
-    score=predict(nets,a[None,:,:,:3],mask[None])[0]
-    labels=segment(score,mask,info["regions"])
+    if "cut" in info["regions"]:
+        probs=cut_maps(nets,a[None,:,:,:3],mask[None])[0]
+        score=probs[0]
+        labels=connected(probs[1:],mask,info["regions"]["cut"])
+    else:
+        score=predict(nets,a[None,:,:,:3],mask[None])[0]
+        labels=segment(score,mask,info["regions"])
     if labels.max()>=65536:
         raise ValueError("too many regions for the output format")
     out.mkdir(parents=True,exist_ok=False)

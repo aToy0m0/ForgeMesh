@@ -9,10 +9,11 @@ import time
 import numpy as np
 import torch
 from torch.nn import functional as F
+from links import pair_loss, pair_targets
 from field import network, features, boundaries, probabilities, tune_threshold
 
 ARMS = ("tiny-plates", "tiny-mix", "context-plates", "context-fixtures",
-        "context-mix", "context-geometry")
+        "context-mix", "context-geometry", "links-plates", "links-fixtures", "links-mix")
 
 
 def now():
@@ -92,7 +93,7 @@ def train(path, folder, arm, seed, steps=1200, interval=100,
     device = setup(device,seed)
     arch, mode = arm.split("-")
     config = dict(arm=arm, seed=seed, steps=steps, interval=interval,
-                  data=digest(path), code=[digest(Path(__file__).with_name(f)) for f in ("field.py","train.py")])
+                  data=digest(path), code=[digest(Path(__file__).with_name(f)) for f in ("field.py","train.py","links.py","measure.py")])
     data=read_data(path)
     src=data["source"]
     valid=src==3
@@ -103,7 +104,7 @@ def train(path, folder, arm, seed, steps=1200, interval=100,
     if not resume:
         folder.mkdir(parents=True,exist_ok=False)
     path_ck=folder/"latest.pt"
-    model=network(arch).to(device)
+    model=network("context" if arch=="links" else arch).to(device)
     opt=torch.optim.AdamW(model.parameters(),lr=.0025,weight_decay=.01)
     lr=torch.optim.lr_scheduler.CosineAnnealingLR(opt,steps,eta_min=.00015)
     started=now()
@@ -125,6 +126,8 @@ def train(path, folder, arm, seed, steps=1200, interval=100,
     edges=boundaries(data["faces"])
     targets=torch.as_tensor(edges,device=device).float()
     weight=targets.new_tensor(2.)
+    if arch=="links":
+        cuts=torch.as_tensor(pair_targets(data["faces"]),device=device)
     if mode=="geometry":
         normals=torch.as_tensor(data["normals"],device=device).permute(0,3,1,2)
         depth=torch.as_tensor(data["depth"],device=device)
@@ -145,6 +148,8 @@ def train(path, folder, arm, seed, steps=1200, interval=100,
         y=targets[i]
         loss=F.binary_cross_entropy_with_logits(out[:,0],y,reduction="none",pos_weight=weight)
         loss=((loss*m).sum((1,2))/m.sum((1,2))).mean()
+        if arch=="links":
+            loss=loss+pair_loss(out[:,1:5],cuts[i])
         if mode=="geometry":
             # The first twelve samples are legacy plates with no measured normals.
             j=i[12:]
