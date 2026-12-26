@@ -86,8 +86,10 @@ def split(p,mask,config):
     return flood(p[1:],mask,config["cut"],config.get("fraction",0.))
 
 
-def calibrate(p,truth,multiview=False):
-    """Calibrate only on a dedicated isolated-parts validation split."""
+def calibrate(p,truth,multiview=False,objective="pq"):
+    """Choose a grouping rule on a dedicated validation split."""
+    if objective not in ("pq","covering"):
+        raise ValueError("unsupported calibration metric")
     if len(p)!=len(truth) or not len(truth):
         raise ValueError("expected paired validation views")
     trials=[]
@@ -95,6 +97,7 @@ def calibrate(p,truth,multiview=False):
         thresholds=range(10,91,5) if not fraction else range(10,71,10)
         for k in thresholds:
             config=dict(cut=k/100,fraction=fraction,multiview=multiview)
-            scores=[region_metrics(split(v,y>0,config),y)["pq"] for v,y in zip(p,truth)]
-            trials.append(dict(**config,validation_pq=float(np.mean(scores))))
-    return max(trials,key=lambda c:c["validation_pq"]),trials
+            scores=[region_metrics(split(v,y>0,config),y) for v,y in zip(p,truth)]
+            trials.append(dict(**config,validation_pq=float(np.mean([s["pq"] for s in scores])),
+                               validation_covering=float(np.mean([s["covering"] for s in scores]))))
+    return max(trials,key=lambda c:c["validation_"+objective]),trials

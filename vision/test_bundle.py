@@ -41,6 +41,8 @@ def check():
             calibrate(dest,[folder,folder],root/"bad")
         assert not (root/"bad").exists()
         calibrate(dest,[folder],root/"model")
+        result=calibrate(dest,[folder],root/"area",covering=True)
+        assert 0<=result["regions"]["validation_covering"]<=1
         alpha=255*(arrays["faces"][0]>0).astype("uint8")
         Image.fromarray(np.dstack((arrays["rgb"][0],alpha))).save(root/"crop.png")
         _,lab=infer(root/"model",root/"crop.png",root/"result")

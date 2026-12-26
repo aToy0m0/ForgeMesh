@@ -39,9 +39,10 @@ def prepare(root,roles,test,arms,seeds,steps=1200,interval=100,metric="f1",scope
     if (len(arms)<2 or len(set(arms))!=len(arms) or not set(arms)<=set(ARMS)
             or not 1<=len(seeds)<=32 or len(set(seeds))!=len(seeds)
             or not all(type(s) is int and 0<=s<=2**31-1 for s in seeds)
-            or not 0<interval<=steps<=1000000 or metric not in report.METRICS
+            or not 0<interval<=steps<=1000000 or metric not in report.FULL
             or scope not in ("assembly","isolated","smoke")
-            or (scope=="isolated" and not all(a.startswith("links-") for a in arms))):
+            or ((scope=="isolated" or metric=="covering") and
+                not all(a.startswith("links-") for a in arms))):
         raise ValueError("invalid comparison plan")
     with TemporaryDirectory(dir=root.parent) as folder:
         work=Path(folder)/"experiment"
@@ -161,7 +162,9 @@ def fit(root,device="auto"):
                         or meta["weights"]!=digest(folder/"weights.pt")):
                     raise ValueError("mismatched completed run")
                 if not model.exists():
-                    bundle.calibrate(root/"training.npz",[folder],model,cfg["scope"]=="isolated")
+                    covering=cfg["metric"]=="covering"
+                    bundle.calibrate(root/"training.npz",[folder],model,
+                                     isolated=cfg["scope"]=="isolated" and not covering,covering=covering)
                     log(root,"calibrated",run=name,model=digest(model/"model.json"))
                 else:
                     history=(json.loads(line) for line in (root/"events.jsonl").read_text().splitlines())
@@ -226,7 +229,7 @@ def score(root):
                 name=f"{arm}-{seed}"
                 rows=evaluate(root/"models"/name,x,y)
                 write(stage/(name+".json"),dict(group=groups.tolist(),rows=rows))
-                matrix=np.array([[row[k] for k in report.METRICS] for row in rows])
+                matrix=np.array([[row[k] for k in report.FULL] for row in rows])
                 blocks.append([matrix[groups==g].mean(0).tolist() for g in np.unique(groups)])
             results[arm]=blocks
         baseline=cfg["arms"][0]
@@ -253,7 +256,7 @@ def main():
     init.add_argument("--seeds",nargs="+",type=int,default=[17,42,73])
     init.add_argument("--steps",type=int,default=1200)
     init.add_argument("--interval",type=int,default=100)
-    init.add_argument("--metric",choices=report.METRICS,default="f1")
+    init.add_argument("--metric",choices=report.FULL,default="f1")
     init.add_argument("--scope",choices=["assembly","isolated","smoke"],default="assembly")
     commands["receive"].add_argument("notebook_zip",type=Path)
     commands["fit"].add_argument("--device",choices=["auto","cpu","cuda"],default="auto")

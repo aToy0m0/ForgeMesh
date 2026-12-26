@@ -34,6 +34,15 @@ for path,v in [
     obj[path[-1]]=v
     with np.testing.assert_raises(ValueError):
         checked(bad)
+full=deepcopy(data)
+for arm in [a,b]:
+    full["scores"][arm]=[[r[:4]+[.9] for r in rep] for rep in data["scores"][arm]]
+full["comparisons"]=[[b,a,"covering"]]
+assert list(differences(checked(full)))[0][3]==0
+mixed=deepcopy(full)
+mixed["scores"][b][0][0].pop()
+with np.testing.assert_raises(ValueError):
+    checked(mixed)
 with TemporaryDirectory() as tmp:
     base=Path(tmp)
     src=base/"notes.json"

@@ -89,7 +89,10 @@ def region_metrics(pred, truth):
     if len(np.unique(i[hit]))!=matched or len(np.unique(j[hit]))!=matched:
         raise ValueError("overlapping assignments")
     large = sizes >= .01*sizes.sum()
-    return dict(pq=float(2*iou[hit].sum()/(len(a)+len(b))),
+    best = np.zeros(len(a))
+    np.maximum.at(best,i,iou)
+    covering = float(np.average(best,weights=sizes))
+    return dict(covering=covering,pq=float(2*iou[hit].sum()/(len(a)+len(b))),
                 rq=f1(matched,len(a),len(b)),matches=matched,
                 true_regions=len(a),pred_regions=len(b),
                 large_hits=int(large[i[hit]].sum()),large_count=int(large.sum()))

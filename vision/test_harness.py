@@ -60,9 +60,14 @@ def run():
             h.score(study)
         data=h.report.read(study/"evaluation/scores.json")
         assert data["views"]==[2,2] and data["comparisons"]==[["links-mix","tiny-plates","pq"]]
+        assert len(data["scores"]["links-mix"][0][0])==5
         h.report.publish(data,base/"review")
         assert (base/"review/review.zip").is_file()
         assert "Execution check only" in (base/"review/README.md").read_text(encoding="utf8")
+        assert "COVERING" in (base/"review/README.md").read_text(encoding="utf8")
+        with np.testing.assert_raises(ValueError):
+            h.prepare(base/"invalid",roles,items[4:],["tiny-plates","links-mix"],
+                      [17],2,1,"covering","smoke")
         print("PASS: isolated training payload, locked study, notebook intake, evaluation and review")
 if __name__=="__main__":
     run()

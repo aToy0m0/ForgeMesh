@@ -22,6 +22,11 @@ for _ in range(80):
 truth=np.array([[1,1,2,2],[1,1,2,2]])
 assert region_metrics(np.ones_like(truth),truth)["pq"] == 0
 assert region_metrics(3-truth,truth)["pq"] == 1
+assert region_metrics(3-truth,truth)["covering"]==1
+assert region_metrics(np.ones_like(truth),truth)["covering"]==.5
+unequal=np.array([[1,1,1,2]])
+assert region_metrics(np.ones_like(unequal),unequal)["covering"]==.625
+assert region_metrics(unequal,np.ones_like(unequal))["covering"]==.75
 with np.testing.assert_raises(ValueError):
     region_metrics(truth*0,truth)
 for prob,gap in product([0.,.5,1.], [True,False]):

@@ -9,6 +9,7 @@ from zipfile import ZipFile, ZipInfo
 import numpy as np
 
 METRICS=("f1","bf1","pq","rq")
+FULL=METRICS+("covering",)
 ARMS=("tiny-plates","tiny-mix","context-plates","context-fixtures","context-mix",
       "context-geometry","links-plates","links-fixtures","links-mix")
 EXTRA=("legacy","boundary-model","link-model","panel","panel-mix","panel-direct",
@@ -62,17 +63,21 @@ def checked(d):
     views=[integer(n) for n in d["views"]]
     blocks=members if pooling=="separate" else 1
     require(type(d["scores"]) is dict and len(d["scores"])>=2)
+    first=vector(next(iter(d["scores"].values())),blocks)
+    sample=vector(first[0],len(views))[0]
+    require(type(sample) is list and len(sample) in (len(METRICS),len(FULL)))
+    width=len(sample)
     scores={}
     for arm,data in d["scores"].items():
         key=named(arm,ARMS+EXTRA)
-        scores[key]=[[[ratio(v) for v in vector(vals,4)] for vals in vector(rep,len(views))]
+        scores[key]=[[[ratio(v) for v in vector(vals,width)] for vals in vector(rep,len(views))]
                       for rep in vector(data,blocks)]
     require(type(d["comparisons"]) is list and 1<=len(d["comparisons"])<=24)
     comparisons=[]
     for pair in d["comparisons"]:
         a,b,k=vector(pair,3)
         require(a!=b and pair not in comparisons)
-        comparisons.append([named(a,scores),named(b,scores),named(k,METRICS)])
+        comparisons.append([named(a,scores),named(b,scores),named(k,FULL[:width])])
     diagnostic={}
     require(type(d["diagnostic"]) is dict)
     for name,values in d["diagnostic"].items():
@@ -97,7 +102,7 @@ def differences(d):
     n=len(d["views"])
     take=np.random.default_rng(SEED).integers(0,n,size=(NBOOT,n))
     for a,b,k in d["comparisons"]:
-        delta=(np.array(d["scores"][a])-np.array(d["scores"][b])).mean(0)[:,METRICS.index(k)]
+        delta=(np.array(d["scores"][a])-np.array(d["scores"][b])).mean(0)[:,FULL.index(k)]
         leave=(delta.sum()-delta)/(n-1)
         lo,hi=np.percentile(delta[take].mean(1),[2.5,97.5])
         yield a,b,k,delta.mean(),lo,hi,leave.min(),leave.max(),int((delta>0).sum())
@@ -121,6 +126,7 @@ def markdown(d,ja=False):
         return jp if ja else en
     n=len(d["views"])
     total=sum(d["views"])
+    width=len(next(iter(d["scores"].values()))[0][0])
     units=t("separate runs","独立実行") if d["pooling"]=="separate" else t("averaged predictions","予測の平均")
     batch=", ".join(str(k) for k in d["train"])
     lines=["[English](README.md) · [日本語](ja.md)","",
@@ -134,7 +140,8 @@ def markdown(d,ja=False):
         t(f"Available images by role (plates, fixtures, machine views, validation) are {batch}.",
           f"板、治具、機体画像、検証用に用意した枚数は順に {batch} です。"),"",
         t("## Results","## 結果"),"",
-        "| "+t("Condition","条件")+" | F1 | BF1 | PQ | RQ |","|---|---:|---:|---:|---:|"]
+        "| "+t("Condition","条件")+" | "+" | ".join(k.upper() for k in FULL[:width])+" |",
+        "|---|"+"---:|"*width]
     for arm,v in d["scores"].items():
         mean=np.mean(v,axis=(0,1))
         lines.append("| "+arm+" | "+" | ".join(f"{s:.4f}" for s in mean)+" |")
@@ -171,14 +178,18 @@ def markdown(d,ja=False):
         for arm,(actual,pred,hits,f1,pq) in d["diagnostic"].items():
             lines.append(f"| {arm} | {hits} / {actual} | {pred} | {pred-hits} | {f1:.4f} | {pq:.4f} |")
     lines += ["",t("## Interpretation","## 読み方"),"",
-        t("F1 counts exact internal boundary pixels on both sides. BF1 allows one pixel in either axis with one-to-one matching. PQ is the sum of IoU above 0.5 divided by half the combined count of predicted and reference regions. RQ uses the number of matches in place of their IoU sum. All four metrics favor larger scores.",
-          "F1 は内部境界の両側の画素を厳密に照合。BF1 は各軸 1 画素までを一対一で照合。PQ は IoU が 0.5 を超える組の IoU 合計を、予測と参照の合計領域数の半分で割ります。RQ は分子を一致数に換えた値です。4 指標とも大きいほど良好です。"),"",
+        t("F1 counts exact internal boundary pixels on both sides. BF1 allows one pixel in either axis with one-to-one matching. PQ is the sum of IoU above 0.5 divided by half the combined count of predicted and reference regions. RQ uses the number of matches in place of their IoU sum. Higher scores are better.",
+          "F1 は内部境界の両側の画素を厳密に照合。BF1 は各軸 1 画素までを一対一で照合。PQ は IoU が 0.5 を超える組の IoU 合計を、予測と参照の合計領域数の半分で割ります。RQ は分子を一致数に換えた値です。値が大きいほど良好です。"),"",
         t("Each view is scored separately. Average within designs, pair runs and give each design equal weight. Resample paired design differences 30,000 times with NumPy seed 202612. Intervals are descriptive percentile ranges. Few designs make population claims fragile. Related views are not independent replicates. An interval spanning zero leaves the direction unresolved. Multiple comparisons are exploratory.",
           "画像別に採点し、同じ親設計で平均、対応する実行を平均し、親設計を等しく重み付けします。NumPy の乱数種 202612 で設計別の差を 30,000 回復元抽出した記述的な百分位区間です。設計数が少なく、同じ物体の別角度は独立試行に数えません。区間が 0 をまたぐ場合は差の向きが未確定です。複数の比較は探索的です。"),"",
         t("Synthetic visibility labels approximate geometry. This record does not establish accuracy on real photographs or 3D reconstruction. Inspect the method, licensing, scope and release policy before distribution.",
           "合成した可視領域は幾何形状の近似です。実写の精度や 3D 復元精度は評価していません。配布前に手法、権利、適用範囲、公開条件を確認してください。"),"",
         "[PQ](https://arxiv.org/abs/1801.00868) · [Variance](https://arxiv.org/abs/2103.03098) · "
         "[Data leakage](https://arxiv.org/abs/2207.07048) · [scores.json](scores.json)"]
+    if width==len(FULL):
+        lines.extend(["",t("Covering averages each reference region’s best IoU, weighted by its visible area.",
+                            "Covering は各参照面の最大 IoU を可視面積で重み付けした平均です。")+
+                         " [Segmentation covering](https://eecs.berkeley.edu/Pubs/TechRpts/2009/EECS-2009-129.pdf#page=58)"])
     return "\n".join(lines)+"\n"
 
 

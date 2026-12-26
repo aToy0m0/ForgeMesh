@@ -53,7 +53,7 @@ def pack(output, splits):
         dst.rename(output)
 
 
-def calibrate(archive, runs, out, isolated=False):
+def calibrate(archive, runs, out, isolated=False, covering=False):
     """Calibrate a single completed run or a same-arm ensemble on validation only."""
     if out.exists():
         raise FileExistsError(out)
@@ -85,15 +85,16 @@ def calibrate(archive, runs, out, isolated=False):
         model.load_state_dict(torch.load(f,map_location="cpu",weights_only=True))
         nets.append(model.eval())
         members.append(meta["weights"])
-    if isolated:
-        if not arm.startswith("links-"):
-            raise ValueError("isolated panels require a directional model")
+    if isolated or covering:
+        if not arm.startswith("links-") or (isolated and covering):
+            raise ValueError("select a single grouping objective for a directional model")
+        objective="covering" if covering else "pq"
         choices=[]
         for augment in (False,True):
             prob=panels.maps(nets,x,y>0,augment)
-            best,_=panels.calibrate(prob,y,augment)
+            best,_=panels.calibrate(prob,y,augment,objective)
             choices.append((best,prob[:,0]))
-        regions,p=max(choices,key=lambda item:item[0]["validation_pq"])
+        regions,p=max(choices,key=lambda item:item[0]["validation_"+objective])
     elif arm.startswith("links-"):
         p=cut_maps(nets,x,y>0)
         regions,_=calibrate_cuts(p[:,1:],y)
@@ -125,9 +126,11 @@ if __name__=="__main__":
     fit.add_argument("archive",type=Path)
     fit.add_argument("output",type=Path)
     fit.add_argument("runs",nargs="+",type=Path)
-    fit.add_argument("--isolated",action="store_true")
+    group=fit.add_mutually_exclusive_group()
+    group.add_argument("--isolated",action="store_true")
+    group.add_argument("--covering",action="store_true")
     args=cli.parse_args()
     if args.operation=="pack":
         pack(args.output,[getattr(args,k) for k in keys])
     else:
-        print(calibrate(args.archive,args.runs,args.output,args.isolated))
+        print(calibrate(args.archive,args.runs,args.output,args.isolated,args.covering))
