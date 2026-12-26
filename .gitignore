@@ -176,3 +176,6 @@
 !/vision/reprojection.py
 !/vision/test_reprojection.py
 !/test_perspective.py
+!/vision/alignment.py
+!/vision/align.py
+!/vision/test_alignment.py

@@ -36,6 +36,15 @@ class ReprojectionTest(unittest.TestCase):
         x, _ = solve(rows, pixels, [0], prior_px=1)
         self.assertAlmostEqual(x[0], 1.)
 
+    def test_weighted_observations(self):
+        rows = np.tile([[0, 10], [0, 0], [1, 0]], (2, 1, 1))
+        points = [[0, 0], [8, 0]]
+        x, _ = solve(rows, points, [0], weights=[1, 3], huber_px=20, prior_px=.01)
+        self.assertAlmostEqual(10 * x[0], 6., delta=.001)  # pixels
+        for bad in ([1], [1, 0], [1, np.nan], [1, 10001]):
+            with self.assertRaisesRegex(ValueError, "weight"):
+                solve(rows, points, [0], weights=bad)
+
     def test_reject_invalid_data(self):
         rows = [[[10, 1], [10, 2], [1, 0]]]
         for targets, start in (([[1, float("nan")]], [0]), ([[2]], [0]),

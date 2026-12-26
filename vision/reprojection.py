@@ -18,9 +18,11 @@ def _library():
     array = np.ctypeslib.ndpointer(dtype=np.float64, flags=("C_CONTIGUOUS", "ALIGNED"))
     lib.fm_ceres_version.argtypes = []
     lib.fm_ceres_version.restype = ct.c_char_p
-    lib.fm_reproject.argtypes = [ct.c_int, ct.c_int, array, array,
-                                 ct.c_double, ct.c_double, array, array]
-    lib.fm_reproject.restype = ct.c_int
+    if not hasattr(lib, "fm_reproject_weighted"):
+        raise RuntimeError("rebuild the native Ceres extension for this version")
+    lib.fm_reproject_weighted.argtypes = [ct.c_int, ct.c_int, array, array, array,
+                                          ct.c_double, ct.c_double, array, array]
+    lib.fm_reproject_weighted.restype = ct.c_int
     return lib
 
 
@@ -28,7 +30,7 @@ def version():
     return _library().fm_ceres_version().decode("ascii")
 
 
-def solve(rows, targets, start, *, huber_px=6., prior_px=10.):
+def solve(rows, targets, start, *, weights=None, huber_px=6., prior_px=10.):
     """Minimize robust pixel errors plus a squared penalty on changes from zero.
 
     rows[i] @ [1, *x] gives homogeneous image coordinates of observation i.
@@ -45,8 +47,12 @@ def solve(rows, targets, start, *, huber_px=6., prior_px=10.):
         raise ValueError("invalid observations, controls or loss scales")
     if not np.all(a[:, 2, 0] + a[:, 2, 1:] @ x > 1e-8):
         raise ValueError("an initial point is behind the camera")
+    w = np.ones(len(b)) if weights is None else np.require(weights, dtype=np.float64, requirements=["C", "A"])
+    if w.shape != (len(b),) or not np.all((w > 0) & (w <= 1e4)):
+        raise ValueError("expected one positive loss weight up to 10000 per observation")
     stats = np.empty(4, dtype=np.float64)
-    code = _library().fm_reproject(x.size, len(b), a, b, huber_px, prior_px, x, stats)
+    code = _library().fm_reproject_weighted(x.size, len(b), a, b, w,
+                                             huber_px, prior_px, x, stats)
     if code:
         raise RuntimeError({1: "invalid native inputs", 2: "Ceres found no usable solution",
                             3: "Ceres raised an exception"}.get(code, "native solver failed"))
