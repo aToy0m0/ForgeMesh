@@ -99,23 +99,29 @@ def loft(sections):
     return result
 
 
-def reproject(model, masks, angles, scale):
+def reproject(model, masks, angles, scale, folder=None):
     """Compare the saved GLB to its inputs, using the same camera without alignment."""
     from turntable import Scene, camera
     scene = Scene(model)
     height, width = masks.shape[1:]
     scores = []
-    for target, yaw in zip(masks, angles):
-        _, maps = scene.render(eye=camera(yaw, 0), center=[0, 0, 0], scale=scale,
-                               size=(width, height), capture=True, rays=0)
+    if folder is not None:
+        folder.mkdir()
+    for i, (target, yaw) in enumerate(zip(masks, angles)):
+        image, maps = scene.render(eye=camera(yaw, 0), center=[0, 0, 0], scale=scale,
+                                   size=(width, height), capture=True, rays=0,
+                                   lighting="softbox", light_angle=27)
         estimate = maps["triangle"] >= 0
         if estimate[[0, -1]].any() or estimate[:, [0, -1]].any():
             raise ValueError(f"Reconstruction touches the image border at {yaw:g} degrees")
         scores.append(float((target & estimate).sum() / (target | estimate).sum()))
+        if folder is not None:
+            image.putalpha(Image.fromarray(estimate.astype("u1") * 255))
+            image.save(folder/f"{i:03}.png")
     return scores
 
 
-def build(output, masks, angles, scale, method, scores=None):
+def build(output, masks, angles, scale, method, scores=None, *, save_views=False):
     """Save a model centered on the camera origin, in a new local directory."""
     from shell_fit import fit_sections
     if output.exists():
@@ -142,7 +148,7 @@ def build(output, masks, angles, scale, method, scores=None):
         audit = inspect(glb)["summary"]
         if audit["topology_issues"] or audit["solids"] != 1:
             raise ValueError("shell failed topology inspection")
-        ious = reproject(glb, masks, angles, scale)
+        ious = reproject(glb, masks, angles, scale, result/"views" if save_views else None)
         worst = int(np.argmin(ious))
         if ious[worst] < .90:
             raise ValueError(f"Insufficient input overlap at {angles[worst]:g} degrees "
@@ -166,12 +172,13 @@ if __name__ == "__main__":
     parser.add_argument("--method", choices=METHODS, default="orbit")
     parser.add_argument("--model", type=Path, help="trusted links model for learned or combined cues")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--save-views", action="store_true", help="keep the aligned RGBA re-renders")
     args = parser.parse_args()
     if (args.method in ("learned", "combined")) != bool(args.model):
         parser.error("supply a directional model only for learned or combined cues")
     rgb, mask, angles, scale = frames(args.capture, args.series, args.views)
     models = load_models(args.model, args.device) if args.model else None
     cues = evidence(rgb, mask, args.method, models)
-    report = build(args.output, mask, angles, scale, args.method, cues)
+    report = build(args.output, mask, angles, scale, args.method, cues, save_views=args.save_views)
     print(len(report["sections_cm"]), "sections, saved and checked shell.glb,",
           f"minimum input IoU {min(report['input_iou']):.3f}")

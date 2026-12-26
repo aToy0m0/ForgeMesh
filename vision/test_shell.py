@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import numpy as np
+from PIL import Image
 from shell import build, evidence, frames, loft
 from turntable import generate, Scene, camera
 
@@ -34,7 +35,17 @@ def run():
         for n in (8, 12, 24):
             save = root/str(n)
             x, m, a, s = frames(capture, views=n)
-            fit = build(save, m, a, s, "orbit")
+            fit = build(save, m, a, s, "orbit", save_views=n == 8)
+            if n == 8:
+                assert len(list((save/"views").glob("*.png"))) == n
+                for i in range(n):
+                    with Image.open(save/"views"/f"{i:03}.png") as image:
+                        assert image.mode == "RGBA"
+                        predicted = np.asarray(image)[:, :, 3] > 0
+                        score = (predicted & m[i]).sum() / (predicted | m[i]).sum()
+                    assert fit["input_iou"][i] == score
+            else:
+                assert not (save/"views").exists()
             assert not fit["audit"]["topology_issues"]
             assert len(fit["input_iou"]) == n and min(fit["input_iou"]) > .95
             assert abs(fit["sections_cm"][0][5] - .75) < .15
