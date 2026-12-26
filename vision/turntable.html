@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>ForgeMesh · Turntable</title>
+<style>
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body {
+  margin:0; background:#f1f5f7; color:#13273b;
+  font:15px/1.5 system-ui,"Yu Gothic UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+main { width:min(1160px,94%); margin:clamp(16px,4vh,54px) auto }
+header,figcaption,nav,.group,.metric { display:flex; align-items:center; gap:12px }
+header,figcaption,.metric { justify-content:space-between }
+header { margin-bottom:20px }
+h1,figure { margin:0 }
+h1 { font-size:clamp(17px,2vw,22px); letter-spacing:-.03em }
+h1 span { font-weight:400; color:#556878 }
+button,select {
+  border:1px solid #c8d5de; border-radius:9px; background:white;
+  color:inherit; font:inherit; padding:0 12px; min-height:44px; cursor:pointer;
+}
+button { font-weight:600; min-width:44px }
+button:hover { filter:brightness(.92) }
+:focus-visible { outline:3px solid #139e96; outline-offset:3px }
+#views { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:16px }
+figure {
+  min-width:0; background:white; border:1px solid #d8e2e8;
+  border-radius:16px; overflow:hidden; display:flex; flex-direction:column;
+}
+figcaption { padding:12px 18px; min-height:69px; font-weight:650 }
+small,p { color:#506579; font-size:13px; font-weight:400 }
+select { min-width:0; flex:1; font-weight:500; text-overflow:ellipsis }
+.stage {
+  flex:auto; display:grid; grid-template-columns:minmax(0,1fr); place-items:center; padding:12px;
+  background:radial-gradient(#d8e3ea .8px, transparent 1px) center/18px 18px, #f9fbfc;
+  touch-action:pan-y pinch-zoom; user-select:none; cursor:grab;
+}
+.stage:active { cursor:grabbing }
+img { width:min(100%,56vh); aspect-ratio:1; object-fit:contain; pointer-events:none }
+figure:only-child img { width:min(100%,65vh) }
+.metric { padding:14px 18px; flex-wrap:wrap; gap:4px }
+#visibility { font-weight:700; color:#006f60; margin-left:6px }
+nav { margin-top:16px; padding:16px 20px; background:#13273b; color:white; border-radius:16px }
+nav button { background:#233e56; border:none }
+#play { background:#74efd0; color:#10273b; min-width:86px }
+#angle { min-width:7ch; text-align:right; font-size:21px; font-weight:600 }
+input { min-width:0; flex:1; height:36px; accent-color:#74efd0; cursor:pointer }
+p { margin:12px 0; text-align:center }
+@media(max-width:719px) {
+  #views { grid-template-columns:1fr; gap:10px }
+  .stage { padding:6px }
+  img { width:min(100%,29svh) }
+  figure:only-child img { width:min(100%,60svh) }
+  figcaption,.metric { min-height:0; padding:8px 12px }
+  header { margin-bottom:10px }
+  .group { gap:6px }
+  nav { flex-wrap:wrap; padding:10px 14px; gap:4px; justify-content:space-between; margin-top:10px }
+  input { order:-1; flex-basis:100% }
+}
+</style>
+<main>
+  <header>
+    <h1 class="group">
+      <svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true">
+        <path fill="#13273b" d="M15 0 30 8v18l-15 8L0 26V8Z"/>
+        <path fill="#74efd0" d="M4 9 15 3l11 6-11 6Z"/>
+        <path fill="#29ae9a" d="M16 18 27 12v12l-11 6Z"/>
+      </svg>
+      ForgeMesh <span data-ja="回転ビュー">Turntable</span>
+    </h1>
+    <button id="language" lang="ja">日本語</button>
+  </header>
+  <section id="views">
+    <figure>
+      <figcaption><span data-ja="全体">Assembly</span><small id="details"></small></figcaption>
+      <div class="stage"><img id="assembly" alt="Assembly"></div>
+    </figure>
+    <figure id="comparison">
+      <figcaption><label for="part" data-ja="部品">Part</label><select id="part"></select></figcaption>
+      <div class="stage"><img id="isolated" alt=""></div>
+      <div class="metric">
+        <div><span data-ja="可視率">Visibility</span><output id="visibility"></output></div>
+        <small><span data-ja="全体と同じ倍率で計測">At assembly scale</span> · <span id="pixels"></span></small>
+      </div>
+    </figure>
+  </section>
+  <nav>
+    <div class="group">
+      <button id="prev">←</button>
+      <button id="play">Play</button>
+      <button id="next">→</button>
+    </div>
+    <input id="frame" type="range" min="0" value="0">
+    <output id="angle" for="frame"></output>
+  </nav>
+  <p data-ja="画像を左右にドラッグするか、左右の矢印キーで回転できます。">Drag horizontally or use the left and right arrow keys to rotate.</p>
+</main>
+<script type="application/json" id="manifest">__MANIFEST__</script>
+<script>
+"use strict";
+const {series, yaw, elevation} = JSON.parse(document.getElementById("manifest").textContent);
+const byId = id => document.getElementById(id);
+const slider = byId("frame"), part = byId("part");
+const count = yaw.length;
+let index = 0, timer = null, japanese = false;
+const t = (en, ja) => japanese ? ja : en;
+const degrees = value => Number(value.toFixed(2)) + "°";
+
+slider.max = count - 1;
+byId("comparison").hidden = series.length === 1;
+for (const item of series.slice(1)) {
+  part.add(new Option(item.kind + " · " + item.name, item.folder));
+}
+
+function show(frame) {
+  index = ((frame % count) + count) % count;
+  slider.value = index;
+  const angle = degrees(yaw[index]);
+  slider.setAttribute("aria-valuetext", angle);
+  byId("angle").textContent = angle;
+  const file = "/" + String(index).padStart(3, "0") + ".png";
+  byId("assembly").src = "assembly" + file;
+  if (part.selectedIndex < 0) return;
+  const item = series[part.selectedIndex + 1];
+  byId("isolated").src = item.folder + file;
+  byId("isolated").alt = item.name;
+  const visible = item.visible_pixels[index], total = item.isolated_pixels[index];
+  byId("visibility").textContent = total ? (100 * visible / total).toFixed(1) + "%" : "—";
+  byId("pixels").textContent = visible + " / " + total + " px";
+}
+
+function play(active) {
+  clearInterval(timer);
+  timer = active ? setInterval(() => show(index + 1), Math.max(60, 6000 / count)) : null;
+  byId("play").textContent = active ? t("Pause", "一時停止") : t("Play", "再生");
+}
+
+function translate() {
+  document.documentElement.lang = t("en", "ja");
+  document.querySelectorAll("[data-ja]").forEach(el => {
+    el.dataset.en ??= el.textContent;
+    el.textContent = t(el.dataset.en, el.dataset.ja);
+  });
+  byId("language").lang = t("ja", "en");
+  byId("language").textContent = t("日本語", "English");
+  byId("details").textContent = count + t(" views · Elevation ", " 方向 · 仰角 ") + degrees(elevation);
+  byId("assembly").alt = t("Assembly", "全体");
+  byId("prev").setAttribute("aria-label", t("Previous frame", "前のコマ"));
+  byId("next").setAttribute("aria-label", t("Next frame", "次のコマ"));
+  slider.setAttribute("aria-label", t("Rotation angle", "回転角"));
+  play(timer !== null);
+}
+
+function seek(frame) {
+  play(false);
+  show(frame);
+}
+byId("language").onclick = () => { japanese = !japanese; translate(); };
+byId("prev").onclick = () => seek(index - 1);
+byId("next").onclick = () => seek(index + 1);
+byId("play").onclick = () => play(timer === null);
+slider.oninput = () => seek(slider.valueAsNumber);
+part.onchange = () => show(index);
+document.addEventListener("keydown", event => {
+  if (event.target === part || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  seek(index + (event.key === "ArrowLeft" ? -1 : 1));
+});
+for (const stage of document.querySelectorAll(".stage")) {
+  let startX, startFrame;
+  stage.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    play(false);
+    stage.setPointerCapture(event.pointerId);
+    startX = event.clientX;
+    startFrame = index;
+  };
+  stage.onpointermove = event => {
+    if (!event.isPrimary || !stage.hasPointerCapture(event.pointerId)) return;
+    const turns = (event.clientX - startX) / stage.clientWidth;
+    show(startFrame + Math.round(turns * count));
+  };
+}
+translate();
+show(0);
+</script>
+</html>

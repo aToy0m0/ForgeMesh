@@ -156,3 +156,6 @@
 !/vision/test_harness.py
 !/vision/coupons.py
 !/vision/test_coupons.py
+!/vision/turntable.py
+!/vision/turntable.html
+!/vision/test_turntable.py
