@@ -150,3 +150,5 @@
 !/vision/test_notebook.py
 !/vision/report.py
 !/vision/test_report.py
+!/vision/harness.py
+!/vision/test_harness.py
