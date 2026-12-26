@@ -148,3 +148,5 @@
 !/vision/notebook.py
 !/vision/surface-lab.ipynb
 !/vision/test_notebook.py
+!/vision/report.py
+!/vision/test_report.py
