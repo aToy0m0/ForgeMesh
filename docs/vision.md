@@ -19,6 +19,10 @@ The destination must be new. Repeat `--node NAME` to include selected nodes. The
 | normals | 88 × 88 × 3 | Signed int8, divide by 127. Right, up, toward camera. |
 | depth | 88 × 88 | Float16, closest foreground at 1 and farthest at 0. Constant depth maps to 0. Use faces for the mask. |
 
+The archive also stores `parent`, a 32-byte SHA-256 digest of the complete input GLB. Selecting different nodes from that file retains the same parent. Use `--smooth` to render color separately with 2 × 2 subpixels and six rays. Geometry labels stay at the pixel center. On thin edges the averaged RGB can differ from the color of the center surface.
+
+Continue to the [Vision lab](vision-study.md) for grouped splits and training, or see [methods and sources](vision-methods.md).
+
 ## How the labels work
 
 `Scene.render(capture=True, aa=1)` returns an image and a dictionary with the triangle index (−1 for background), signed depth relative to the camera center in meters, world-space geometric normals, camera axes, scale and center. Labels come from the depth-tested fragment before lighting and texture normals. Existing calls still return a single image. A simulated floor shadow carries no geometry label.

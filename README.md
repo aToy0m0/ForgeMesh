@@ -8,7 +8,7 @@
 
 **Model mechanical assemblies from reference drawings.** Shape each face, test how parts fit and move, and export the result to Unreal Engine. ForgeMesh runs locally.
 
-[Mecha skill](.agents/skills/forgemesh-mecha/SKILL.md)　·　[Build the lamp](#build-the-lamp)　·　[Materials](docs/finishes.md)　·　[Motion](docs/contact.md)　·　[Unreal Engine](docs/unreal.md)　·　[All guides](docs/index.md)
+[Mecha skill](.agents/skills/forgemesh-mecha/SKILL.md)　·　[Build the lamp](#build-the-lamp)　·　[Materials](docs/finishes.md)　·　[Motion](docs/contact.md)　·　[Unreal Engine](docs/unreal.md)　·　[Vision lab](docs/vision-study.md)　·　[All guides](docs/index.md)
 
 ## From four views to one model
 
@@ -20,13 +20,15 @@
 
 ![The saved ForgeMesh model from the same four directions at the same scale](.agents/skills/forgemesh-mecha/references/turnaround.png)
 
-Both sheets use the same view centers, scale and ground line. Look at the left forearm in profile. The white strip beside the wrist is a folded plate. Its edge narrows to a sliver in the front view.
+Both sheets use the same view centers, scale and ground line. Compare the head, shoulder width and stance across the front and side views. Check the fit from the back as well.
 
-## Model a plate with Astra 6.3
+## Study a mechanical assembly with Astra 6.3
 
 The bundled [ForgeMesh skill](.agents/skills/forgemesh-mecha/SKILL.md) guides the work one face at a time. In the [illustrated example](.agents/skills/forgemesh-mecha/references/white-armor.md), follow five faces across two views and cut through the fitted plate to measure the gap under one corner.
 
-> Use the ForgeMesh skill to trace the left forearm plate. Show which edges meet at the arch, inspect the underside, then compare the installed plate and its seat in section.
+> Compare the whole machine from four directions. Identify where a surface changes direction, where a second part starts and where a marking lies on a single face. Check the fit in section.
+
+**Vision lab**　[Train a surface predictor](docs/vision-study.md) on local renders. Compare designs and lighting conditions, check painted flat controls and export a [bilingual study record](docs/vision-record.md) for review. The walkthrough includes an optional [Colab notebook](vision/surface-lab.ipynb).
 
 From the repository root, use the [POSIX script](.agents/skill.sh) to read the skill and measure a highlight in the original drawing. The second command uses the [Python dependencies](requirements.txt).
 

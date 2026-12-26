@@ -1,0 +1,118 @@
+<mxfile>
+  <diagram id="vision" name="Surface study">
+    <mxGraphModel background="#0D2130" grid="1" page="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="bg" value="" vertex="1" parent="1" style="rounded=0;strokeColor=none;fillColor=#0D2130;">
+          <mxGeometry x="0" y="0" width="1230" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="head" value="FORGEMESH     /     VISION LAB" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#64E2C1;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="32" y="20" width="420" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="How training and testing stay separate" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=32;fontColor=#F5FAFE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="32" y="48" width="1100" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="tag" value="LOCAL BY DEFAULT" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#B8D0DE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="1020" y="20" width="200" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="make" value="" vertex="1" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=18;fillColor=#193547;strokeColor=none;">
+          <mxGeometry x="32" y="201" width="208" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="maketag" value="01   RENDER" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#64E2C1;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="48" y="211" width="184" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="makemain" value="Model or fixture" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#F5FAFE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="48" y="236" width="186" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="makenote" value="RGB + visible surfaces" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#B8D0DE;fontStyle=0;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="48" y="270" width="186" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="train" value="" vertex="1" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=18;fillColor=#193547;strokeColor=none;">
+          <mxGeometry x="291" y="128" width="232" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="traintag" value="02   TRAIN + VALIDATE" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#64E2C1;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="307" y="138" width="208" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="trainmain" value="Training archive" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#F5FAFE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="307" y="163" width="210" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="trainnote" value="Local or optional Colab" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#B8D0DE;fontStyle=0;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="307" y="197" width="210" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="hold" value="" vertex="1" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=18;fillColor=#3B3940;strokeColor=none;">
+          <mxGeometry x="291" y="275" width="232" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="holdtag" value="02   RESERVE" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#FFBC75;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="307" y="285" width="208" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="holdmain" value="Unseen designs" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#F5FAFE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="307" y="310" width="210" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="holdnote" value="Held out locally" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#B8D0DE;fontStyle=0;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="307" y="344" width="210" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="freeze" value="" vertex="1" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=18;fillColor=#193547;strokeColor=none;">
+          <mxGeometry x="574" y="128" width="257" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="freezetag" value="03   FREEZE" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#64E2C1;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="590" y="138" width="233" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="freezemain" value="Weights + thresholds" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#F5FAFE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="590" y="163" width="235" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="freezenote" value="Check plan and digests" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#B8D0DE;fontStyle=0;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="590" y="197" width="235" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="test" value="" vertex="1" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=18;fillColor=#193547;strokeColor=none;">
+          <mxGeometry x="885" y="201" width="313" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="testtag" value="04   EVALUATE" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#F5FAFE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="901" y="211" width="289" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="testmain" value="Scores per design" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#F5FAFE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="901" y="236" width="291" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="testnote" value="Keep raw records local" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#B8D0DE;fontStyle=0;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="901" y="270" width="291" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="export" value="" vertex="1" parent="1" style="rounded=1;absoluteArcSize=1;arcSize=18;fillColor=#174645;strokeColor=none;">
+          <mxGeometry x="885" y="343" width="313" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="exporttag" value="05   REVIEW" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontColor=#64E2C1;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="901" y="353" width="289" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="exportmain" value="English + Japanese" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=19;fontColor=#F5FAFE;fontStyle=1;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="901" y="378" width="291" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="exportnote" value="Numeric export · no upload" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#B8D0DE;fontStyle=0;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="901" y="412" width="291" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="splitA" source="make" target="train" parent="1" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#9ABBCF;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.3;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="splitB" source="make" target="hold" parent="1" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#9ABBCF;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.7;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fit" source="train" target="freeze" parent="1" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#9ABBCF;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="use" source="freeze" target="test" parent="1" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#9ABBCF;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.3;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="score" source="hold" target="test" parent="1" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#9ABBCF;strokeWidth=2;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.7;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrowLabel" value="After freeze" vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#FFBC75;fontStyle=0;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="560" y="290" width="240" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="report" source="test" target="export" parent="1" edge="1" style="strokeColor=#64E2C1;strokeWidth=2;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="Keep all views, parts and variants of a design together when assigning splits." vertex="1" parent="1" style="text;html=0;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#B8D0DE;fontStyle=0;strokeColor=none;fillColor=none;spacing=0;">
+          <mxGeometry x="32" y="410" width="810" height="36" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -7,6 +7,9 @@
 | 目的 | 手順 |
 |---|---|
 | 画像と法線・奥行き・領域を取り出す | [可視面の撮影](vision.md) |
+| 機体を比較し、手元や Colab で学習する | [面認識の実験](vision-study.md) · [編集用フロー図](../vision-lab.drawio) |
+| 指標と先行研究を確認する | [手法と先行研究](vision-methods.md) |
+| 計画を残し、日英の集計表を作る | [研究記録のひな型](vision-record.md) |
 | 面を正面と側面で対応付け、取付部を一点まで絞って測る | [Astra 6.3 向け機体制作スキルの図解](../../.agents/skills/forgemesh-mecha/references/white-armor.ja.md) |
 | 原画の線を山・谷・外周に分け、組み付けた外板と照合する | [原画の線と部品ごとの面](parts.md) |
 | 曲面に溝を彫り、3D画面で材質を変える | [装甲の面と金属の仕上げ](finishes.md) |

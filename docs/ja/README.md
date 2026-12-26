@@ -8,7 +8,7 @@
 
 **原画から、組み付けて動かせる機械を作る。** ForgeMesh は部品ごとに面を作り、隙間や可動域を確かめて Unreal Engine に書き出せるローカルのモデリングツールです。
 
-[同梱スキル](../../.agents/skills/forgemesh-mecha/SKILL.md)　·　[作業灯を作る](#作業灯を作る)　·　[材質](finishes.md)　·　[動作](contact.md)　·　[Unreal Engine](unreal.md)　·　[資料一覧](index.md)
+[同梱スキル](../../.agents/skills/forgemesh-mecha/SKILL.md)　·　[作業灯を作る](#作業灯を作る)　·　[材質](finishes.md)　·　[動作](contact.md)　·　[Unreal Engine](unreal.md)　·　[面認識の実験](vision-study.md)　·　[資料一覧](index.md)
 
 ## 四面図から一つの機体へ
 
@@ -20,13 +20,15 @@
 
 ![保存したモデルを原画と同じ向きと縮尺で描画した四面図](../../.agents/skills/forgemesh-mecha/references/turnaround.png)
 
-各ビューの中心、縮尺、接地線を揃えています。左側面の手首から伸びる白い外板を見てください。面が奥へ折れ込むため、正面から見えるのは外縁の細い帯です。
+各ビューの中心、縮尺、接地線を揃えています。正面と側面で頭部、肩幅、足の開きを見比べ、背面からも組み付けを確認します。
 
-## Astra 6.3 で外板を作る
+## Astra 6.3 で機体の面と組み付けを読む
 
 [ForgeMesh 同梱スキル](../../.agents/skills/forgemesh-mecha/SKILL.md)は、一枚の外板を面ごとに読む手順をまとめています。[図解付きの例](../../.agents/skills/forgemesh-mecha/references/white-armor.ja.md)では、五つの面を正面と側面で対応付け、組み付けた断面から角の下の隙間を測ります。
 
-> ForgeMesh のスキルで左前腕の外板をたどってください。アーチのどこにどの辺が集まるかを示し、単体の裏を確認してから、取り付けた外板と受け面を断面で見比べてください。
+> 機体全体を四方向から比較します。面が折れる線、別部品が始まる線、平面上の塗装を見分け、断面で組み付けを確認してください。
+
+**面認識の実験**　自分で撮影したモデルから [面の境界を学習](vision-study.md) できます。設計や照明を変え、塗装だけの平面で誤分割を確認し、[日英の研究記録](vision-record.md) を手元で作れます。[Colab 用のノートブック](../../vision/surface-lab.ipynb) も用意しています。
 
 リポジトリのルートから [POSIX スクリプト](../../.agents/skill.sh)で日本語の手順を読み、原画の線を測れます。計測には [Python の依存パッケージ](../../requirements.txt)を使います。
 
