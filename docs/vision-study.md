@@ -2,7 +2,7 @@
 
 # From rendered surfaces to a reproducible comparison
 
-**Question**　Can a masked RGB image reveal which parts of a machine belong to the same visible surface? Test that question against geometry you control. Keep learning, calibration and evaluation separate. The outputs are internal boundary probabilities and a region map. Physical depth, a rig and a reconstructed mesh are outside this predictor.
+**Question**　Can a masked RGB image reveal which parts of a machine belong to the same visible surface? Test that question against geometry you control. Keep learning, calibration and evaluation separate. The outputs are internal boundary probabilities and a region map. The predictor does not estimate physical depth or a rig. For a calibrated series of views, the [housing fitter](vision-turntable.md) can use directional edge predictions to build a mesh.
 
 [Capture format](vision.md)　·　[Notebook](../vision/surface-lab.ipynb)　·　[Study record](vision-record.md)　·　[Methods and sources](vision-methods.md)
 

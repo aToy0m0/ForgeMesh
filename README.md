@@ -28,6 +28,8 @@ The bundled [ForgeMesh skill](.agents/skills/forgemesh-mecha/SKILL.md) guides th
 
 > Compare the whole machine from four directions. Identify where a surface changes direction, where a second part starts and where a marking lies on a single face. Check the fit in section.
 
+**Multi-view reconstruction**　[Capture a turntable](docs/vision-turntable.md), isolate a housing and recover an editable shell. Check reprojected contours in OpenCV and planar faces in libigl.
+
 **Vision lab**　[Train a surface predictor](docs/vision-study.md) on local renders. Compare designs and lighting conditions, check painted flat controls and export a [bilingual study record](docs/vision-record.md) for review. The walkthrough includes an optional [Colab notebook](vision/surface-lab.ipynb).
 
 From the repository root, use the [POSIX script](.agents/skill.sh) to read the skill and measure a highlight in the original drawing. The second command uses the [Python dependencies](requirements.txt).
