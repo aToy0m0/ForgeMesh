@@ -27,4 +27,18 @@ with np.testing.assert_raises(ValueError):
 for prob,gap in product([0.,.5,1.], [True,False]):
     result=partition(np.full(a.shape,prob),a|np.roll(a,3,axis=1),.35,gap,.01)
     assert len(np.unique(result[result>0]))==2
-print("PASS: one-to-one matching, PQ, disconnected masks and empty cases")
+# Independent set comparisons, including empty background and arbitrary labels.
+for _ in range(48):
+    x=rng.integers(1,8,(9,15))*10
+    y=np.where(rng.random(x.shape)>.25,x,rng.integers(1,4,x.shape))
+    found=region_metrics(x,y)
+    hits=[]
+    for i,j in product(np.unique(x),np.unique(y)):
+        iou=((x==i)&(y==j)).sum()/((x==i)|(y==j)).sum()
+        if iou>.5:
+            hits.append(iou)
+    assert found["matches"]==len(hits)
+    assert abs(found["pq"]-2*sum(hits)/(len(np.unique(x))+len(np.unique(y))))<1e-12
+slivers=np.arange(1,65537).reshape(256,256)
+assert region_metrics(slivers,slivers+100)["pq"]==1.
+print("PASS: one-to-one matching, sparse PQ, disconnected masks and empty cases")

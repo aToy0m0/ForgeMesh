@@ -13,7 +13,7 @@ ARMS=("tiny-plates","tiny-mix","context-plates","context-fixtures","context-mix"
       "context-geometry","links-plates","links-fixtures","links-mix")
 EXTRA=("legacy","boundary-model","link-model","panel","panel-mix","panel-direct",
        "panel-mix-direct","assembly","assembly-direct","original","blend","panel-prior",
-       "panel-mix-prior","assembly-prior")
+       "panel-mix-prior","assembly-prior","paint","paint-mix")
 SCOPES=("assembly","isolated","controls","transfer","smoke")
 KINDS=("separate","ensemble")
 NBOOT=30000

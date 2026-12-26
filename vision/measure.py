@@ -60,30 +60,39 @@ def partition(p, mask, threshold, gap, fraction):
     return watershed(p, markers=seeds, connectivity=1, mask=mask)
 
 
-def region_iou(pred, truth):
-    """Rows = reference regions, columns = predictions. Require identical support."""
+def overlaps(pred, truth):
+    """Compute only observed ID pairs, even if both images contain many slivers."""
     mask = truth > 0
     if not mask.any() or not np.array_equal(pred>0, mask):
         raise ValueError("region supports must agree and be nonempty")
     a, ref, sizes = np.unique(truth[mask],return_inverse=True,return_counts=True)
     b, est, areas = np.unique(pred[mask],return_inverse=True,return_counts=True)
-    common = np.bincount(ref*len(b)+est, minlength=len(b)*len(a)).reshape(len(a),len(b))
-    iou = common/(sizes[:,None]+areas[None,:]-common)
-    return a, b, iou, sizes
+    keys, counts = np.unique(ref.astype(np.int64)*len(b)+est,return_counts=True)
+    i,j = np.divmod(keys,len(b))
+    iou = counts/(sizes[i]+areas[j]-counts)
+    return a,b,i,j,iou,sizes
+
+
+def region_iou(pred, truth):
+    """Dense table for inspecting small crops. Batch metrics use sparse overlaps."""
+    a,b,i,j,values,sizes = overlaps(pred,truth)
+    table = np.zeros((len(a),len(b)))
+    table[i,j] = values
+    return a,b,table,sizes
 
 
 def region_metrics(pred, truth):
-    a,b,iou,sizes = region_iou(pred,truth)
+    a,b,i,j,iou,sizes = overlaps(pred,truth)
     hit = iou > .5
-    # A strict majority cannot hold for two disjoint regions on either side.
-    if hit.sum(0).max() > 1 or hit.sum(1).max() > 1:
-        raise ValueError("overlapping assignments")
     matched = int(hit.sum())
+    # A strict majority cannot hold for two disjoint regions on either side.
+    if len(np.unique(i[hit]))!=matched or len(np.unique(j[hit]))!=matched:
+        raise ValueError("overlapping assignments")
     large = sizes >= .01*sizes.sum()
     return dict(pq=float(2*iou[hit].sum()/(len(a)+len(b))),
                 rq=f1(matched,len(a),len(b)),matches=matched,
                 true_regions=len(a),pred_regions=len(b),
-                large_hits=int(hit[large].sum()),large_count=int(large.sum()))
+                large_hits=int(large[i[hit]].sum()),large_count=int(large.sum()))
 
 
 def calibrate_regions(prob, faces):
