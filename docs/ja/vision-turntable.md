@@ -83,3 +83,42 @@ python vision/quad_review.py fitted/shell.json quads.json
 - libigl は設計した四角面の対角線どうしの距離を測ります。`ratio` は対角線の平均長で割った値、`gap_mm` は mm 単位の距離です。`angle_deg` は対角線の選び方を2通り試し、分割後の面の法線がなす角の大きい方です。帯の番号と位置、または面番号は0始まりです。端の蓋や四角以外の面は対象外です。枚数が0なら検査対象がありません。頂点は動かしません。[四角面の平面化](https://libigl.github.io/tutorial/#planarization)
 
 実験では出力できなかった数を残し、共通して復元できた部品の成績も併記します。集計は親設計ごとに分けます。角度を増やしても、輪郭から見えないくぼみは残ります。手法の背景は[視体積](https://cir.nii.ac.jp/crid/1361137044532595200)、[複数視点での形状認識](https://arxiv.org/abs/1505.00880)、[PartNet](https://arxiv.org/abs/1812.02713)を参照してください。
+
+## 4　真上と斜めから、隠れた穴を調べる
+
+上面が平らな部品、くぼみがある部品、穴が貫通した部品でも、水平に一周したときの輪郭は同じになることがあります。OpenCV を使い、真上と仰角60°の4方向を追加で調べられます。対象は四隅を同じ長さで面取りした**1つの長方形の開口**です。壁は垂直、くぼみの底は水平と仮定します。実際に使う前に、推定に用いなかった方向からも確認してください。
+
+単独で試せる次の例を `make_lid.py` として保存します。深さ12 mm のくぼみがある蓋を作ります。3節のパッケージを使います。最後の四角面検査は任意です。
+
+```python
+from pathlib import Path
+from parts import Assembly, chamfered
+
+def ring(z, inner=False):
+    size = (4, 2.6, .4) if inner else (8, 6, .8)
+    return [[x, y, z] for x, y in chamfered(*size)]
+
+if Path("lid.json").exists() or Path("lid.glb").exists():
+    raise FileExistsError("Choose a new name")
+
+body = Assembly()
+body.material("alloy", "A8B6C1", .32, .38)
+body.group("lid")
+body.skin("panel", "alloy", [ring(-2), ring(2), ring(2, True), ring(.8, True)], crease=1)
+body.export("lid")
+```
+
+```console
+python make_lid.py
+python vision/turntable.py lid.glb horizontal --views 24 --size 256
+python vision/shell.py horizontal envelope --views 24
+python vision/opening.py capture lid.glb envelope detail --solid lid_panel
+python vision/opening.py fit detail envelope recovered
+python vision/quad_review.py recovered/shell.json recovered-quads.json
+```
+
+- **撮影**　元の GLB を使ってカメラを合わせ、RGBA 画像を撮ります。水平に撮影したときと同じ部品を選んでください。入力全体が単一部品の場合は `--solid` を省略できます。5枚は同じ倍率です。真上の画像では+Yが上です。斜め画像では+Zを上として、−Y、+X、+Y、−X側から撮ります。
+- **推定**　5枚の画像、カメラ情報、照合用ハッシュ、先に推定した `fit.json` だけを読みます。上から下まで見通せることを前提に、上面の内側に透明な領域があれば貫通穴と推定します。透過の間違いも穴と判定し得ます。色の線で閉じた領域を検出した場合は、斜め画像で奥側の縁と底の境界を対にします。縦の落差は、仰角の余弦を掛けた長さで画像に現れます。3方向以上のずれが中央値から1.5画素以内のときに深さを求めます。
+- **確認**　`recovered/result.json`、`shell.json`、`shell.glb` を確認してください。底の根拠が不足した場合は理由を記録し、元の推定外形を維持します。複数の開口や壁を突き抜ける形、投影の不一致を検出した場合は保存を止めることがあります。開口は座標軸に沿い、縦横とも24画素以上あることを想定しています。小さい形状、遮蔽や暗い照明は見逃しの原因になり、塗装、反射、影を境界と取り違える場合もあります。
+
+[自動テスト](../../vision/test_opening.py)で、平らな蓋、くぼみ、貫通穴、塗装による閉じた線、不正な入力を検証できます。輪郭が合っていても深さが正しいとは限りません。

@@ -83,3 +83,42 @@ python vision/quad_review.py fitted/shell.json quads.json
 - libigl measures the gap between the diagonal lines of each authored quad. `ratio` divides it by the mean diagonal length. `gap_mm` gives millimeters. `angle_deg` is the larger angle between face normals across the two possible splits. Locations use zero-based band and position, or facet index. The check skips end caps and non-quad facets. A zero count means no quads were checked. It leaves all vertices in place. [Quad planarity](https://libigl.github.io/tutorial/#planarization)
 
 For a study, report missing outputs and compare methods on common parts. Keep results grouped by design. Additional views cannot reveal every concavity. See [visual hulls](https://cir.nii.ac.jp/crid/1361137044532595200), [multi-view recognition](https://arxiv.org/abs/1505.00880) and [PartNet](https://arxiv.org/abs/1812.02713) for the motivation behind separate silhouette and part checks.
+
+## 4 · Check the top for a hidden opening
+
+A level surface, a shallow pocket and a hole through a lid can have identical horizontal silhouettes. The optional OpenCV pass adds an overhead view and four views from 60° above the horizon. It supports **one** rectangular opening with four equal chamfers and vertical walls. A pocket must have a level floor. Check the result against additional views before using it.
+
+Save this independent example as `make_lid.py`. It creates a 12 mm recess. Use the packages in section 3. The last command is an optional check.
+
+```python
+from pathlib import Path
+from parts import Assembly, chamfered
+
+def ring(z, inner=False):
+    size = (4, 2.6, .4) if inner else (8, 6, .8)
+    return [[x, y, z] for x, y in chamfered(*size)]
+
+if Path("lid.json").exists() or Path("lid.glb").exists():
+    raise FileExistsError("Choose a new name")
+
+body = Assembly()
+body.material("alloy", "A8B6C1", .32, .38)
+body.group("lid")
+body.skin("panel", "alloy", [ring(-2), ring(2), ring(2, True), ring(.8, True)], crease=1)
+body.export("lid")
+```
+
+```console
+python make_lid.py
+python vision/turntable.py lid.glb horizontal --views 24 --size 256
+python vision/shell.py horizontal envelope --views 24
+python vision/opening.py capture lid.glb envelope detail --solid lid_panel
+python vision/opening.py fit detail envelope recovered
+python vision/quad_review.py recovered/shell.json recovered-quads.json
+```
+
+- **Capture** uses the source GLB only to render RGBA images and set the camera. Use the same selection as the horizontal fit. Omit `--solid` when the entire input is one part. Camera scale is constant across the five images. The top view has +Y up. Elevated views face the part from −Y, +X, +Y and −X, with +Z up.
+- **Fit** reads only the five images, camera information, integrity checks and the previously estimated `fit.json`. A void in top alpha suggests a through-hole and assumes clear visibility along the vertical axis. Alpha errors can produce a false hole. For an interior color loop the solver pairs the far lip with the wall-to-floor edge in each inclined view. A height drop projects to the drop times the cosine of elevation. At least three measured shifts must agree within 1.5 pixels of their median.
+- **Inspect** `recovered/result.json`, `shell.json` and `shell.glb`. Missing floor evidence keeps the estimated exterior unchanged and records the reason. Multiple openings, a crossing wall or a mismatched projection can stop the export. A very small, obscured or poorly lit feature can go undetected. The fit assumes an axis-aligned loop at least 24 pixels wide and tall. Paint, highlights and cast shadows may create misleading pairs of edges.
+
+The automated [opening tests](../vision/test_opening.py) cover a flat lid, a blind pocket, an open hole, a painted loop and invalid inputs. A successful mask check alone cannot establish depth.
