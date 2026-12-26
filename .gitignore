@@ -152,3 +152,5 @@
 !/vision/test_report.py
 !/vision/harness.py
 !/vision/test_harness.py
+!/vision/coupons.py
+!/vision/test_coupons.py
