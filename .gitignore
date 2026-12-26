@@ -133,3 +133,6 @@
 !/vision/surfaces.py
 !/vision/test_surfaces.py
 !/vision/capture.py
+!/vision/train.py
+!/vision/field.py
+!/vision/test_training.py
