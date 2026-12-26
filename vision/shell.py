@@ -99,6 +99,22 @@ def loft(sections):
     return result
 
 
+def reproject(model, masks, angles, scale):
+    """Compare the saved GLB to its inputs, using the same camera without alignment."""
+    from turntable import Scene, camera
+    scene = Scene(model)
+    height, width = masks.shape[1:]
+    scores = []
+    for target, yaw in zip(masks, angles):
+        _, maps = scene.render(eye=camera(yaw, 0), center=[0, 0, 0], scale=scale,
+                               size=(width, height), capture=True, rays=0)
+        estimate = maps["triangle"] >= 0
+        if estimate[[0, -1]].any() or estimate[:, [0, -1]].any():
+            raise ValueError(f"Reconstruction touches the image border at {yaw:g} degrees")
+        scores.append(float((target & estimate).sum() / (target | estimate).sum()))
+    return scores
+
+
 def build(output, masks, angles, scale, method, scores=None):
     """Save a model centered on the camera origin, in a new local directory."""
     from shell_fit import fit_sections
@@ -110,6 +126,11 @@ def build(output, masks, angles, scale, method, scores=None):
     if (mode == "edges") != (scores is not None):
         raise ValueError("edge evidence does not match the selected method")
     sections = fit_sections(masks, angles, scale, mode=mode, evidence=scores)
+    masks = np.asarray(masks, dtype=bool)
+    if not masks.any(axis=(1, 2)).all():
+        raise ValueError("Export requires a nonempty silhouette at every angle")
+    if masks[:, [0, -1]].any() or masks[:, :, [0, -1]].any():
+        raise ValueError("Input touches the frame. Recapture with a margin")
     shape = loft(sections)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as temp:
@@ -121,7 +142,12 @@ def build(output, masks, angles, scale, method, scores=None):
         audit = inspect(glb)["summary"]
         if audit["topology_issues"] or audit["solids"] != 1:
             raise ValueError("shell failed topology inspection")
-        info = dict(jst=datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="seconds"),
+        ious = reproject(glb, masks, angles, scale)
+        worst = int(np.argmin(ious))
+        if ious[worst] < .90:
+            raise ValueError(f"Insufficient input overlap at {angles[worst]:g} degrees "
+                             f"(IoU {ious[worst]:.3f} < 0.90). Check isolation and section shape")
+        info = dict(input_iou=ious, jst=datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="seconds"),
                     method=method, yaw=np.asarray(angles).tolist(), pixels_per_meter=scale,
                     masks=sha256(masks.tobytes()).hexdigest(),
                     evidence=sha256(scores.tobytes()).hexdigest() if scores is not None else None,
@@ -147,4 +173,5 @@ if __name__ == "__main__":
     models = load_models(args.model, args.device) if args.model else None
     cues = evidence(rgb, mask, args.method, models)
     report = build(args.output, mask, angles, scale, args.method, cues)
-    print(len(report["sections_cm"]), "sections, saved and checked shell.glb")
+    print(len(report["sections_cm"]), "sections, saved and checked shell.glb,",
+          f"minimum input IoU {min(report['input_iou']):.3f}")

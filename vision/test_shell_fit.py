@@ -80,6 +80,15 @@ class ShellFitTests(unittest.TestCase):
             result = fit_sections(mask, yaw, 200, "edges", evidence)
             self.check_loft(result, expected, 0.65)
 
+    def test_sparse_evidence(self):
+        masks, yaw, original = render(TAPER, 4)
+        rows = np.flatnonzero(masks.any(axis=(0, 2)))
+        for keep in (rows[:2], rows[-3:], np.r_[rows[:2], rows[-1]]):
+            cues = np.zeros_like(original)
+            cues[:, keep] = original[:, keep]
+            with self.assertRaisesRegex(ValueError, "coverage"):
+                fit_sections(masks, yaw, 200, "edges", cues)
+
     def test_subpixel_clip_and_odd_frame(self):
         expected = np.array([[-11.5, -11.5, 18.5, -10.5, 11.5, 3.25],
                              [7.5, -11.5, 18.5, -10.5, 11.5, 3.25]])

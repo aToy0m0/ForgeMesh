@@ -36,6 +36,7 @@ def run():
             x, m, a, s = frames(capture, views=n)
             fit = build(save, m, a, s, "orbit")
             assert not fit["audit"]["topology_issues"]
+            assert len(fit["input_iou"]) == n and min(fit["input_iou"]) > .95
             assert abs(fit["sections_cm"][0][5] - .75) < .15
             with np.testing.assert_raises(FileExistsError):
                 build(save, m, a, s, "orbit")
@@ -47,6 +48,17 @@ def run():
                 return g["triangle"] >= 0
             ref, est = mask(root/"source.glb"), mask(save/"shell.glb")
             assert (ref & est).sum() / (ref | est).sum() > .96
+        for case in ("hole", "missing", "border"):
+            damaged = m.copy()
+            if case == "hole":
+                damaged[0, 48:96, 48:96] = False
+            elif case == "missing":
+                damaged[0] = False
+            else:
+                damaged[0, 72, 0] = True
+            with np.testing.assert_raises_regex(ValueError, "overlap|every angle|margin"):
+                build(root/case, damaged, a, s, "orbit")
+            assert not (root/case).exists()
         spec = json.loads((capture/"cameras.json").read_text())
         spec["elevation"] = 10
         (capture/"cameras.json").write_text(json.dumps(spec))

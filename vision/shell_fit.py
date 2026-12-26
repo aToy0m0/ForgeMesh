@@ -77,6 +77,11 @@ def _edge_clips(links, left, right, direction, radius):
     observed = np.flatnonzero(total > 0)
     if len(observed) < 2 or np.diff(observed).min() > 2:
         raise ValueError("No coherent interior edge run")
+    # Include leading and trailing runs. Two adjacent detections must not
+    # define a corner through a tall region with no supporting pixels.
+    missing = np.diff(np.r_[-1, observed, len(peaks)]) - 1
+    if missing.max() > max(3, 0.1 * len(peaks)):
+        raise ValueError("Insufficient edge coverage across height")
     return np.interp(np.arange(len(peaks)), observed, weights[observed] @ dist / total[observed])
 
 
