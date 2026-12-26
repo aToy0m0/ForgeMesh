@@ -161,3 +161,7 @@
 !/vision/test_turntable.py
 !/vision/mask_review.py
 !/vision/test_mask_review.py
+!/vision/shell_fit.py
+!/vision/test_shell_fit.py
+!/vision/shell.py
+!/vision/test_shell.py
