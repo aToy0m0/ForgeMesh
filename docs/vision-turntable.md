@@ -6,7 +6,7 @@ A part can disappear behind a neighboring panel. Capture the assembly and the is
 
 The fitter assumes a single housing with horizontal rectangular sections. Each section can have four identical 45° corner cuts. Width, depth, center and cut size can change along the height. Use this for a first editable shell. Recesses, through-holes, rotated section axes, arbitrary curves and hidden attachments require a different construction. A single illustration does not supply calibrated camera poses or reliable views of the reverse side.
 
-[Capture format](vision.md)　·　[Train a boundary model](vision-study.md)　·　[Inspect a mesh](../README.md)　·　[All guides](index.md)
+[Fit an existing assembly](vision-alignment.md)　·　[Capture format](vision.md)　·　[Train a boundary model](vision-study.md)　·　[Inspect a mesh](../README.md)　·　[All guides](index.md)
 
 ## 1 · Capture a reproducible example
 

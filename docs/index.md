@@ -6,6 +6,7 @@
 
 | Task | Guide |
 |---|---|
+| Adjust one editable model against several reference views | [Ceres alignment and export checks](vision-alignment.md) |
 | Isolate a part and recover a chamfered housing | [Turntable and quad checks](vision-turntable.md) |
 | Capture geometry-aligned RGB, normals and depth | [Visible surfaces](vision.md) |
 | Compare assemblies and train locally or in Colab | [Vision lab](vision-study.md) · [Editable workflow](vision-lab.drawio) |

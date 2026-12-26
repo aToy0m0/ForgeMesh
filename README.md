@@ -30,6 +30,8 @@ The bundled [ForgeMesh skill](.agents/skills/forgemesh-mecha/SKILL.md) guides th
 
 **Multi-view reconstruction**　[Capture a turntable](docs/vision-turntable.md), isolate a housing and recover an editable shell. Use five extra views to inspect a recessed lid. Check reprojected contours in OpenCV and planar faces in libigl.
 
+**Fit a shared model**　[Adjust linked parts with Ceres](docs/vision-alignment.md) across fixed views. Check the exported shapes against your masks and landmarks, then review the contacts that changed.
+
 **Vision lab**　[Train a surface predictor](docs/vision-study.md) on local renders. Compare designs and lighting conditions, check painted flat controls and export a [bilingual study record](docs/vision-record.md) for review. The walkthrough includes an optional [Colab notebook](vision/surface-lab.ipynb).
 
 From the repository root, use the [POSIX script](.agents/skill.sh) to read the skill and measure a highlight in the original drawing. The second command uses the [Python dependencies](requirements.txt).
