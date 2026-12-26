@@ -145,3 +145,6 @@
 !/vision/test_bundle.py
 !/vision/panels.py
 !/vision/test_panels.py
+!/vision/notebook.py
+!/vision/surface-lab.ipynb
+!/vision/test_notebook.py

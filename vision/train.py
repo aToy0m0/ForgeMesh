@@ -24,6 +24,12 @@ def digest(path):
     return sha256(Path(path).read_bytes()).hexdigest()
 
 
+def source_hashes():
+    # A Windows checkout and the Linux notebook may use different line endings.
+    return [sha256(Path(__file__).with_name(name).read_text(encoding="utf8").encode("utf8")).hexdigest()
+            for name in ("field.py","train.py","links.py","measure.py")]
+
+
 def atomic(path, writer):
     tmp = path.with_suffix(path.suffix+".partial")
     writer(tmp)
@@ -88,12 +94,13 @@ def schedule(seed, steps, src, mode):
 
 def train(path, folder, arm, seed, steps=1200, interval=100,
           device="auto", resume=False, stop=None):
-    if arm not in ARMS or steps < 1 or interval < 1 or (stop is not None and (stop%interval or stop<=0)):
+    if (arm not in ARMS or steps < 1 or interval < 1 or seed<0
+            or (stop is not None and (stop%interval or not 0<stop<=steps))):
         raise ValueError("invalid run parameters")
     device = setup(device,seed)
     arch, mode = arm.split("-")
     config = dict(arm=arm, seed=seed, steps=steps, interval=interval,
-                  data=digest(path), code=[digest(Path(__file__).with_name(f)) for f in ("field.py","train.py","links.py","measure.py")])
+                  data=digest(path), code=source_hashes())
     data=read_data(path)
     src=data["source"]
     valid=src==3
