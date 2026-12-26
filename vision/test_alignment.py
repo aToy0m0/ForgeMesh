@@ -4,10 +4,11 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from align import align, _audit, _masks
+from align import align, _audit, _masks, RejectedStep
 from alignment import Bindings, Fitter
 from parts import Assembly
 from reprojection import version
@@ -124,6 +125,31 @@ class AlignmentTest(unittest.TestCase):
             version()
         except FileNotFoundError as e:
             self.skipTest(str(e))
+
+    def test_ranked_candidates(self):
+        self.require_ceres()
+        with TemporaryDirectory() as temp:
+            p = Path(temp) / "example"
+            example(p)
+            args = (p / "source.json", p / "blocks.json", p / "cameras.json", p / "masks.npz")
+            tested = []
+
+            def reject_first(a, b):
+                tested.append(b)
+                if len(tested) == 1:
+                    raise RejectedStep("first candidate is unsafe")
+                return _audit(a, b)
+
+            with patch("align._audit", side_effect=reject_first):
+                r = align(*args, p / "second", iterations=6, prior_px=8)["fit"]
+            order = sorted((k for k, v in enumerate(r["history"]) if v["eligible"]),
+                           key=lambda k: -r["history"][k]["iou"])
+            self.assertEqual(r["selected"], order[1])
+            self.assertEqual(r["rejected"], [{"step": order[0], "reason": "first candidate is unsafe"}])
+            with patch("align._audit", side_effect=ValueError("broken source")):
+                with self.assertRaisesRegex(ValueError, "broken source"):
+                    align(*args, p / "failed", iterations=1)
+            self.assertFalse((p / "failed").exists())
 
     def test_fit_and_rebuild(self):
         self.require_ceres()

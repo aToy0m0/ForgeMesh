@@ -237,6 +237,7 @@ class Fitter:
             eligible = all(a["iou"] >= b["iou"] for a, b in zip(scores, history[0]["views"]))
             if distances:
                 eligible &= history[-1]["landmark_px"] <= history[0]["landmark_px"]
+            history[-1]["eligible"] = bool(eligible)
             if best is None or (eligible and iou > history[best]["iou"]):
                 best = step
             if step == iterations:

@@ -28,22 +28,28 @@ def _export(recipe, output):
         raise ValueError("ForgeMesh export failed: " + (proc.stdout + proc.stderr).decode(errors="replace")[:300])
 
 
+class RejectedStep(ValueError):
+    """A measured geometry or image regression in an otherwise usable fit."""
+
+
 def _audit(before, after):
     """Reject new geometry faults. Existing assembly contacts can persist."""
-    if before["topology"] or after["topology"]:
-        raise ValueError("topology check failed")
+    if before["topology"]:
+        raise ValueError("source topology check failed")
+    if after["topology"]:
+        raise RejectedStep("fitted topology check failed")
     islands = {part: i for i, group in enumerate(after["components"]) for part in group}
     if any(len({islands[p] for p in old}) != 1 for old in before["components"]):
-        raise ValueError("the fit split a connected component")
+        raise RejectedStep("the fit split a connected component")
     if set(map(tuple, after["enclosed"])) - set(map(tuple, before["enclosed"])):
-        raise ValueError("the fit enclosed a part")
+        raise RejectedStep("the fit enclosed a part")
 
     def pairs(data, kind=None):
         return {tuple(sorted(c[:2])) for c in data["contacts"] if kind is None or c[2] == kind}
 
     changed = pairs(after, 2) - pairs(before, 2)
     if changed - pairs(before):
-        raise ValueError("previously separated parts now intersect")
+        raise RejectedStep("previously separated parts now intersect")
     return dict(before=before["summary"], after=after["summary"],
                 new_crossings_within_tolerance=sorted(changed))
 
@@ -111,16 +117,32 @@ def align(source, blocks, cameras, masks, output, *, landmarks=None, **options):
         _export(original.with_suffix(".json"), original)
         engine = Fitter(original, rig)
         path = engine.fit(views, landmarks=ordered, **options)
-        chosen = path["history"][path["selected"]]
-        model = rig.apply(chosen["controls"])
-        fitted.with_suffix(".json").write_text(json.dumps(model, allow_nan=False), encoding="utf8")
-        _export(fitted.with_suffix(".json"), fitted)
-        checks = _audit(inspect(original), inspect(fitted))
-        before, after = _score(original, views), _score(fitted, views)
-        if any(a["iou"] < b["iou"] for a, b in zip(after, before)):
-            raise ValueError("a re-exported view regressed")
-        if any(abs(a["iou"] - b["iou"]) > .0005 for a, b in zip(after, chosen["views"])):
-            raise ValueError("export does not reproduce fitted silhouettes")
+        baseline = inspect(original)
+        before = _score(original, views)
+        # A good silhouette can hide a collision. Only measured regressions
+        # trigger another candidate. Export and calibration errors propagate.
+        path["rejected"] = []
+        candidates = [(i, row) for i, row in enumerate(path["history"]) if row["eligible"]]
+        for i, chosen in sorted(candidates, key=lambda t: -t[1]["iou"]):
+            model = rig.apply(chosen["controls"])
+            fitted.with_suffix(".json").write_text(json.dumps(model, allow_nan=False), encoding="utf8")
+            _export(fitted.with_suffix(".json"), fitted)
+            try:
+                checks = _audit(baseline, inspect(fitted))
+                after = _score(fitted, views)
+                if any(a["iou"] < b["iou"] for a, b in zip(after, before)):
+                    raise RejectedStep("a re-exported view regressed")
+                if any(abs(a["iou"] - b["iou"]) > .0005 for a, b in zip(after, chosen["views"])):
+                    raise ValueError("export does not reproduce fitted silhouettes")
+            except RejectedStep as error:
+                if i == 0:
+                    raise
+                path["rejected"].append(dict(step=i, reason=str(error)))
+                continue
+            path["selected"] = i
+            break
+        else:
+            raise ValueError("no eligible iteration including the original")
         report = dict(start=start, end=_stamp(), ceres=version(), cameras=calibration,
                       view_order=list(calibration), inputs=hashes, options=options,
                       landmark_counts=list(map(len, ordered)), fit=path, checks=checks,
@@ -145,6 +167,10 @@ def main():
     cli.add_argument("--tangent-weight", type=float, default=1.)
     report = align(**vars(cli.parse_args()))
     print("Ceres", report["ceres"], "selected step", report["fit"]["selected"])
+    for row in report["fit"]["rejected"]:
+        print("Rejected step", row["step"], row["reason"])
+    if not report["fit"]["selected"]:
+        print("No verified improvement. Retained the rest shape.")
     for name, a, b in zip(report["view_order"], report["before"], report["after"]):
         print(f"{name}  IoU {a['iou']:.4f} -> {b['iou']:.4f}")
     print("New crossing flags among previous contacts:",
