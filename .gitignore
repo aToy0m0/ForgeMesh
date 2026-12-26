@@ -167,3 +167,5 @@
 !/vision/test_shell.py
 !/vision/quad_review.py
 !/vision/test_quad_review.py
+!/vision/opening.py
+!/vision/test_opening.py
