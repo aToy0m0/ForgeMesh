@@ -107,7 +107,13 @@ class Scene:
 
     def render(self,eye=(1,.8,.42),size=(960,960),rays=4,aa=1,ground=False,
                bg="e0e5e9",center=None,scale=None,margin=.09,up=None,threads=None,
-               lighting="classic",light_angle=0):
+               lighting="classic",light_angle=0,*,capture=False):
+        """With capture=True return (RGB, maps) for one sample per pixel.
+
+        Masks use triangle >= 0. Depth is signed meters toward the eye relative
+        to the camera center. Geometric normals are in world Z-up coordinates.
+        """
+        check(not capture or aa==1,"capture requires aa=1")
         check(lighting in LIGHTS,"unknown lighting preset")
         check(np.isfinite(light_angle) and (lighting!="classic" or light_angle==0),
               "light_angle requires softbox or strip lighting and finite degrees")
@@ -136,13 +142,27 @@ class Scene:
         if self.surface_args:
             mapping,atlas,n,count=self.surface_args
             surfaces=(mapping.ctypes.data_as(float_ptr),atlas.ctypes.data_as(float_ptr),n,count)
-        ret=native_studio.studio_lit(self.triangles,self.materials,len(self.triangles),params,
-                                     scale*aa,w,h,rays,int(ground),threads,arr,*surfaces,
-                                     LIGHTS.index(lighting),np.deg2rad(light_angle%360))
+        args=(self.triangles,self.materials,len(self.triangles),params,scale*aa,w,h,
+              rays,int(ground),threads,arr,*surfaces,LIGHTS.index(lighting),
+              np.deg2rad(light_angle%360))
+        if capture:
+            ids=np.empty((h,w),dtype=np.int32)
+            depth=np.empty((h,w),dtype="f4")
+            normals=np.empty_like(arr)
+            func=native_studio.studio_capture
+            func.argtypes=native_studio.studio_lit.argtypes+[
+                np.ctypeslib.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS"),f32,f32]
+            func.restype=ct.c_int
+            ret=func(*args,ids,depth,normals)
+        else:
+            ret=native_studio.studio_lit(*args)
         check(ret==0,"renderer failed")
         bright=arr>.82
         arr[bright]=1-.18*np.exp(-((arr[bright]-.82)/.18))
         img=Image.fromarray((np.maximum(arr,0)**(1/2.2)*255+.5).astype("u1"))
+        if capture:
+            return img,dict(triangle=ids,depth=depth,normal=normals,
+                            axes=axes,scale=float(scale),center=np.asarray(center))
         return img.resize(size,Image.Resampling.LANCZOS) if aa!=1 else img
 
 

@@ -127,3 +127,9 @@
 !/.agents/skills/forgemesh-mecha/references/seat.png
 !/.agents/skills/forgemesh-mecha/references/turnaround.png
 !/docs/posed.png
+!/test_capture.py
+!/vision/
+/vision/*
+!/vision/surfaces.py
+!/vision/test_surfaces.py
+!/vision/capture.py

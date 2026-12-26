@@ -268,9 +268,12 @@ P shade(const Pixel& p,const Color& m,const Camera& cam,const Tree& tree,int ray
             reflection*(.035f+1.34f*polished))*(.13f+.87f*ao)+m.glow;
 }
 }
-extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mats,int count,
+extern "C" __declspec(dllexport) int studio_capture(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
-    const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting,float angle){
+    const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting,float angle,
+    int32_t* triangle,float* depth,P* geometric){
+    if(!tris||!mats||!params||!output||count<=0||w<=0||h<=0||w>12000||h>12000||
+       int64_t(w)*h>30000000||!(scale>0)||!isfinite(scale)||rays<0||rays>512)return 1;
     if(lighting<0||lighting>2||!isfinite(angle))return 1;
     if(mappings){
         if(!atlas||size<32||size>2048||(size&(size-1))||layers<1||layers>16)return 1;
@@ -300,6 +303,10 @@ extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mat
             for(int y=start;y<h;y+=threads)for(int x=0;x<w;x++){
                 int j=y*w+x;
                 auto p=pixels[j];
+                // Capture the winning fragment before normal maps, lighting or ground shadows.
+                if(triangle)triangle[j]=p.index;
+                if(depth)depth[j]=p.index<0?0.f:p.depth;
+                if(geometric)geometric[j]=p.geometric;
                 P color=params[4];
                 if(p.index>=0){
                     Color material=mats[p.index];
@@ -322,6 +329,12 @@ extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mat
         shadeRows(0);
         return 0;
     }catch(...){return 1;}
+}
+extern "C" __declspec(dllexport) int studio_lit(const Tri* tris,const Color* mats,int count,
+    const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
+    const Mapping* mappings,const Sample* atlas,int size,int layers,int lighting,float angle){
+    return studio_capture(tris,mats,count,params,scale,w,h,rays,floor,threads,output,
+                          mappings,atlas,size,layers,lighting,angle,nullptr,nullptr,nullptr);
 }
 extern "C" __declspec(dllexport) int studio_maps(const Tri* tris,const Color* mats,int count,
     const P* params,float scale,int w,int h,int rays,int floor,int threads,P* output,
