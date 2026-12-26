@@ -1,5 +1,6 @@
 """Capture color, foreground, region, geometric normals and depth from a static GLB."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 import sys
 import numpy as np
@@ -37,15 +38,25 @@ def main():
     parser.add_argument("--views", type=int, default=32)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--node", action="append")
+    parser.add_argument("--smooth", action="store_true",
+                        help="render RGB at 2x2 subpixels with 6 rays, keep pixel-center labels")
     args = parser.parse_args()
     if not 1 <= args.views <= 4096:
         parser.error("supply 1 to 4096 views")
     scene = Scene(args.model, include=args.node)
     rng = np.random.default_rng(args.seed)
     groups = patches(scene.triangles)
-    data = [shot(scene, groups, camera(rng)) for _ in range(args.views)]
+    data = []
+    for _ in range(args.views):
+        pose = camera(rng)
+        frame = shot(scene, groups, pose)
+        if args.smooth:
+            frame["rgb"] = np.asarray(scene.render(**pose, aa=2, rays=6, bg="828282",
+                                                   size=(88,88), threads=2))
+        data.append(frame)
+    parent = np.frombuffer(sha256(args.model.read_bytes()).digest(), dtype="uint8")
     with args.output.open("xb") as f:
-        np.savez_compressed(f, **{k:np.stack([d[k] for d in data]) for k in data[0]})
+        np.savez_compressed(f, parent=parent, **{k:np.stack([d[k] for d in data]) for k in data[0]})
 
 
 if __name__ == "__main__":

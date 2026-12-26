@@ -141,3 +141,5 @@
 !/vision/test_measure.py
 !/vision/links.py
 !/vision/test_links.py
+!/vision/bundle.py
+!/vision/test_bundle.py
