@@ -169,3 +169,9 @@
 !/vision/test_quad_review.py
 !/vision/opening.py
 !/vision/test_opening.py
+!/vision/ceres/
+/vision/ceres/*
+!/vision/ceres/CMakeLists.txt
+!/vision/ceres/solve.cpp
+!/vision/reprojection.py
+!/vision/test_reprojection.py
