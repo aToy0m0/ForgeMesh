@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>ForgeMesh · Surface draft</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:22px;max-width:1420px;background:#101e29;color:#e8f0f4;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between}
+h1{font-size:clamp(19px,3vw,32px);margin:0}small,code{font:14px monospace;color:#84e0cd}section{display:grid;grid-template-columns:1fr minmax(215px,25%);gap:18px;margin:18px 0}
+aside,svg{background:#182d3c;border:1px solid #345164;border-radius:14px}aside{padding:20px}
+button,select{background:#213e51;color:inherit;border:1px solid #436577;border-radius:7px;padding:9px 13px;font:inherit;cursor:pointer}
+button:hover,select:hover,button:focus-visible,select:focus-visible{background:#325568}
+svg{display:block;width:100%;min-width:0;touch-action:none;cursor:grab;background-image:linear-gradient(#87abbd0a 1px,transparent 1px),linear-gradient(90deg,#87abbd0a 1px,transparent 1px);background-size:30px 30px}
+svg:active{cursor:grabbing}polygon{stroke-linejoin:round;vector-effect:non-scaling-stroke}text{font:bold 16px monospace;fill:#fafafa;paint-order:stroke;stroke:#102333;stroke-width:4;pointer-events:none}
+dt,footer{color:#a8c1cd;font-size:14px}dd{margin:0 0 12px;font:16px/1.6 monospace;overflow-wrap:anywhere}input{accent-color:#6de1c9}
+#face{width:100%}aside label{display:block;margin-bottom:8px}button,select,input{min-height:24px}input{vertical-align:middle}
+@media(max-width:760px){body{padding:12px}section{grid-template-columns:1fr}dl{display:grid;grid-template-columns:1fr 1fr;gap:4px}button{padding:5px 9px}aside{padding:14px}}
+</style>
+<header><div><small>FORGEMESH　/　DEPTH</small><h1>Surface draft</h1></div><code id="counts"></code></header>
+<section><div>
+<svg id="scene" viewBox="0 0 800 560" role="img" tabindex="0" aria-label="Translucent surface. Drag or use arrow keys to rotate."></svg>
+<nav style="margin-top:12px"><button id="front">Input view</button><button id="profile">Side</button><button id="reset">Oblique</button>
+<button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><label><input id="ids" type="checkbox"> Vertices</label></nav>
+</div><aside><label for="face">Inspect a polygon</label><select id="face"></select>
+<dl id="readout"></dl></aside></section>
+<footer><span>Drag to rotate · Scroll to zoom · Translucent faces show shared corners</span><span>Surface only · cm</span></footer>
+<script>
+'use strict';
+const data=__SHEET__;
+const $=id=>document.getElementById(id), scene=$('scene'), face=$('face');
+const {vertices_cm:points,facets}=data;
+$('counts').textContent=points.length+' vertices  /  '+facets.length+' faces';
+facets.forEach((f,i)=>face.add(new Option('Face '+(i+1)+' · '+f.length+' corners',i)));
+const center=[0,1,2].map(j=>points.reduce((s,p)=>s+p[j],0)/points.length);
+const local=points.map(p=>p.map((x,i)=>x-center[i]));
+const radius=Math.max(...local.map(p=>Math.hypot(...p)));
+const bounds=[0,1].map(j=>data.uv_px.map(p=>p[j])).map(col=>[Math.min(...col),Math.max(...col)]);
+const frame=Math.min(...bounds.map(([lo,hi],j)=>(j?480:720)/(hi-lo)));
+let a=-.55,b=.58,zoom=1,drag=null,inputView=false;
+function draw(){
+  const i=+face.value,active=facets[i],n=data.normals[i];
+  const c=Math.cos(a),s=Math.sin(a),u=Math.cos(b),v=Math.sin(b),k=242*zoom/radius;
+  const xy=inputView
+    ? data.uv_px.map(p=>p.map((val,j)=>(j?280:400)+frame*zoom*(val-(bounds[j][0]+bounds[j][1])/2)))
+    : local.map(([x,y,z])=>[400+k*(c*x+s*z),280-k*(u*y+v*(s*x-c*z))]);
+  $('front').setAttribute('aria-pressed',String(inputView));
+  const shapes=facets.map((f,j)=>{
+    const selected=j===i,color=selected?'#ffc465':data.samples[j]?'#72ddcc':'#bc95fa';
+    return '<polygon data-face="'+j+'" points="'+f.map(p=>xy[p].join(',')).join(' ')+'" fill="'+color+'" fill-opacity="'+
+      (selected ? .62 : .14)+'" stroke="'+color+'" stroke-width="'+(selected?2.7:1.2)+'"/>';
+  });
+  shapes.push(shapes.splice(i,1)[0]);
+  xy.forEach(([x,y],j)=>{
+    const selected=active.includes(j);
+    shapes.push('<circle cx="'+x+'" cy="'+y+'" r="'+(selected?5:3)+'" fill="'+(selected?'#ffc465':'#b4eae7')+'"/>');
+    if(selected||$('ids').checked)shapes.push('<text x="'+(x+7)+'" y="'+(y-6)+'">'+j+'</text>');
+  });
+  scene.innerHTML=shapes.join('');
+  const error=data.rmse_cm[i],tilt=Math.acos(Math.min(1,Math.max(-1,n[2])))*180/Math.PI;
+  const rows=[['Corner IDs',active.join(' → ')],['Tilt to image plane',tilt.toFixed(2)+'°'],
+    ['Normal',n.map(x=>x.toFixed(3)).join('  ')],['Depth samples',data.samples[i]],
+    ['RMSE',error===null?'No direct samples':error.toFixed(4)+' cm'],
+    ...active.map(j=>['Vertex '+j+' · XYZ',points[j].map(x=>x.toFixed(2)).join('  ')])];
+  $('readout').innerHTML=rows.map(([key,val])=>'<dt>'+key+'</dt><dd>'+val+'</dd>').join('');
+}
+function setView(yaw,pitch,input=false){a=yaw;b=pitch;inputView=input;zoom=1;draw()}
+function magnify(f){zoom=Math.max(.45,Math.min(4,zoom*f));draw()}
+$('front').onclick=()=>setView(0,0,true);
+$('profile').onclick=()=>setView(Math.PI/2,0);
+$('reset').onclick=()=>setView(-.55,.58);
+$('plus').onclick=()=>magnify(1.2);
+$('minus').onclick=()=>magnify(1/1.2);
+face.onchange=$('ids').onchange=draw;
+scene.onpointerdown=e=>{drag=[e.clientX,e.clientY,a,b,e.target.dataset.face];scene.setPointerCapture(e.pointerId)};
+scene.onpointerup=e=>{
+  if(drag && drag[4]!==undefined && Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<4){
+    face.value=drag[4];draw();
+  }
+};
+scene.onlostpointercapture=()=>drag=null;
+scene.onpointermove=e=>{
+  if(!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<4)return;
+  inputView=false;a=drag[2]+(e.clientX-drag[0])*.009;b=drag[3]+(e.clientY-drag[1])*.009;draw();
+};
+scene.addEventListener('wheel',e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.001))},{passive:false});
+scene.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();inputView=false;a+=.1*((e.key==='ArrowRight')-(e.key==='ArrowLeft'));
+  b+=.1*((e.key==='ArrowDown')-(e.key==='ArrowUp'));draw();
+};
+draw();
+</script>
+</html>

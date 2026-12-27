@@ -38,6 +38,10 @@ The median brightness peaks near 235.5 at a half-pixel offset, with values aroun
 
 On this mesh, the two ridges turn by 30.2° and 39.4° and the valley by 15.2°. Those angles come from the broad face normals. Keep the dark return deepest near the arch and taper it toward the wrist. Cut a small recess for the red window, then check that it stays seated when the light moves.
 
+## When a depth map is available
+
+Trace the rim in the next view before deciding how many parts it contains. A ridge on a continuous plate shares vertices on both sides. Use [the depth tool](../../../../docs/depth-planes.md) to fit one plane per polygon, hide occluded samples and rotate the surface before adding thickness. Compare the fit with a constant-depth input under the same constraints to isolate the effect of the map. Keep a separate view for checking the result.
+
 ## Measure one point after fitting
 
 Take a second window of 32 × 32 pixels from (700, 261). Its center at (716, 277) lies over the end of the support. Look under the isolated plate, turn it over and hide it to inspect the seat. Restore the full assembly for the cut.

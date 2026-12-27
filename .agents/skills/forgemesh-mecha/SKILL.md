@@ -24,6 +24,12 @@ Read the illustrated forearm example in [English](references/white-armor.md) or 
 6. Build the broad planes with shared vertices using `Assembly.fold`. Close the rim, shape the return and fit its seat. Resolve facets and normals before adding bevels, insets and paint. Inspect the free plate from below, behind and obliquely.
 7. Fit the plate. Compare its depth-tested projection in `part_views.py` to the masks at fixed scale. Move a strip light across it. Cut the assembled mesh through the corner and on both sides with `slice_mesh.py`. Check lip height, step, clearance and contact with its neighbor. Resolve any unintended overlap, void or floating edge before repeating on the next panel.
 
+## Use depth to place corners
+
+Follow the outer rim across views. A raised center and two wings can share one uninterrupted sheet. Look for a gap, a visible edge thickness or independent motion before splitting them. Keep each broad quad free of diagonals.
+
+When depth is available, [fit the planes directly](../../../docs/depth-planes.md) before step 5. Calibrate relative depth with landmarks in a second view. Mask occlusions, reuse shared vertex IDs and inspect the resulting normals. Repeat with constant depth and the same calibration to identify which coordinates the observations actually change. Test accuracy separately with a view or landmarks held out of the fit.
+
 ## Verify the assembly and delivery
 
 - Check attachment paths and move neighboring joints together with `paired.py`. Inspect intervals on the intended path with `swept.py`. Report untested or unresolved ranges.

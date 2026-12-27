@@ -179,3 +179,11 @@
 !/vision/alignment.py
 !/vision/align.py
 !/vision/test_alignment.py
+!/vision/depth/
+/vision/depth/*
+!/vision/depth/CMakeLists.txt
+!/vision/depth/lift.cpp
+!/vision/depth/preview.html
+!/vision/depth_planes.py
+!/vision/test_depth_planes.py
+!/vision/lift.py
