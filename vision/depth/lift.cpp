@@ -1,7 +1,7 @@
 // Reconstruct a single sheet directly from observations in a calibrated image.
 // Each authored polygon owns exactly one plane. All incident planes meet at
 // the same point on a vertex ray. No triangle connectivity enters the fit.
-#include <Eigen/Core>
+#include "camera.h"
 #include <Eigen/Geometry>
 #include <Eigen/LU>
 #include <algorithm>
@@ -21,18 +21,7 @@ using Eigen::Vector2d;
 using Eigen::Vector3d;
 using Eigen::Matrix3d;
 
-struct Camera {
-    double cx, cy, sx, sy, distance;
-    Vector3d ray(const Vector2d& uv) const {
-        return {(uv.x() - cx) / sx, (cy - uv.y()) / sy, 1.};
-    }
-    // A perspective image of a plane is affine in q = z / (1 - z/d).
-    double q(double z) const { return distance ? z / (1. - z / distance) : z; }
-    double denominator(double v) const { return distance ? 1. + v / distance : 1.; }
-    Vector3d point(const Vector3d& r, double v) const {
-        return Vector3d(r.x(), r.y(), v) / denominator(v);
-    }
-};
+using depth::Camera;
 
 struct Observation {
     Vector3d ray;

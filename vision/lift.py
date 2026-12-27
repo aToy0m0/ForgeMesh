@@ -1,5 +1,6 @@
 """Turn part depth and shared polygon corners into a draft or a closed ForgeMesh plate."""
 import argparse
+import base64
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
@@ -18,6 +19,18 @@ from parts import Assembly
 
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
+
+
+def preview_samples(profiles, owner):
+    # Only the interactive copy is compacted. The point cloud and NPZ retain doubles.
+    if profiles is None or owner.size > 1024**2:
+        return None
+    pixels = np.empty((*owner.shape, 5), dtype="<f4")
+    pixels[..., :3] = profiles.xyz
+    pixels[..., 3] = profiles.height
+    pixels[..., 4] = owner
+    return dict(width=owner.shape[1], height=owner.shape[0],
+                samples=base64.b64encode(pixels).decode("ascii"))
 
 
 def estimate(rgb, mask, runs):
@@ -50,7 +63,7 @@ def estimate(rgb, mask, runs):
         return (samples.mean(0).numpy() * mask, samples.std(0, unbiased=False).numpy() * mask, hashes)
 
 
-def run(spec, source, out, *, runs=(), weights=None, draft=False):
+def run(spec, source, out, *, runs=(), weights=None, draft=False, scan_radius=None):
     if out.exists():
         raise FileExistsError(out)
     params = json.loads(spec.read_text(encoding="utf8"))
@@ -94,6 +107,13 @@ def run(spec, source, out, *, runs=(), weights=None, draft=False):
         hashes["weights"] = digest(weights)
         reliability *= trust
     surface = lift(depth, weights=reliability, **params)
+    profiles = None
+    if scan_radius is not None:
+        from scanlines import scan
+        camera = {k: params[k] for k in ("origin", "distance", "pixels_per_unit") if k in params}
+        profiles = scan(depth, weights=reliability, radius=scan_radius, owner=surface.owner,
+                        noise=params.get("huber", 1.), **camera)
+        surface = lift(profiles.height, weights=profiles.weights, **params)
     active = surface.owner >= 0
     # Keep the interactive draft independent of the image files and output triangles.
     report = dict(jst=datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="seconds"),
@@ -117,12 +137,21 @@ def run(spec, source, out, *, runs=(), weights=None, draft=False):
             report["glb"] = digest(folder / "plate.glb")
         np.save(folder / "owner.npy", surface.owner, allow_pickle=False)
         np.save(folder / "height.npy", depth, allow_pickle=False)
+        if profiles is not None:
+            profiles.save(folder / "sections.npz")
+            profiles.write_points(folder / "points.ply")
+            report["scan"] = dict(radius=scan_radius, points=int(profiles.valid.sum()),
+                                  interior=int(profiles.interior.sum()),
+                                  interior_used=int((profiles.interior & active).sum()),
+                                  sections=digest(folder / "sections.npz"),
+                                  ply=digest(folder / "points.ply"))
         if runs:
             np.save(folder / "spread.npy", spread, allow_pickle=False)
         (folder / "fit.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf8")
         html = (HERE / "depth/preview.html").read_text(encoding="utf8")
-        (folder / "preview.html").write_text(html.replace("__SHEET__", json.dumps(report, allow_nan=False)),
-                                             encoding="utf8")
+        html = html.replace("__SHEET__", json.dumps(report, allow_nan=False))
+        html = html.replace("__PROFILES__", json.dumps(preview_samples(profiles, surface.owner)))
+        (folder / "preview.html").write_text(html, encoding="utf8")
         folder.rename(out)
     return report
 
@@ -135,6 +164,8 @@ if __name__ == "__main__":
     parser.add_argument("--run", type=Path, action="append", default=[], help="geometry training folder")
     parser.add_argument("--weights", type=Path, help="optional per-pixel reliability NPY")
     parser.add_argument("--draft", action="store_true", help="inspect the recovered skin before export")
+    parser.add_argument("--scan-radius", type=int, help="fit crossing profiles, 2 to 32 pixels per side")
     args = parser.parse_args()
-    fit = run(args.spec, args.source, args.output, runs=args.run, weights=args.weights, draft=args.draft)
+    fit = run(args.spec, args.source, args.output, runs=args.run, weights=args.weights,
+              draft=args.draft, scan_radius=args.scan_radius)
     print(len(fit["vertices_cm"]), "vertices,", len(fit["facets"]), "faces,", fit["depth_samples"], "samples")

@@ -15,6 +15,10 @@ svg{display:block;width:100%;min-width:0;touch-action:none;cursor:grab;backgroun
 svg:active{cursor:grabbing}polygon{stroke-linejoin:round;vector-effect:non-scaling-stroke}text{font:bold 16px monospace;fill:#fafafa;paint-order:stroke;stroke:#102333;stroke-width:4;pointer-events:none}
 dt,footer{color:#a8c1cd;font-size:14px}dd{margin:0 0 12px;font:16px/1.6 monospace;overflow-wrap:anywhere}input{accent-color:#6de1c9}
 #face{width:100%}aside label{display:block;margin-bottom:8px}button,select,input{min-height:24px}input{vertical-align:middle}
+#profiles{margin:14px 0}#profiles section{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}
+#profiles label{display:block}#profiles input{width:100%;margin:0}canvas{display:block;width:100%;height:124px;cursor:crosshair;touch-action:none}
+#sample{color:#ffd080;overflow-wrap:anywhere}#profiles output{float:right;font-family:monospace}
+@media(max-width:760px){#profiles section{grid-template-columns:1fr}}
 @media(max-width:760px){body{padding:12px}section{grid-template-columns:1fr}dl{display:grid;grid-template-columns:1fr 1fr;gap:4px}button{padding:5px 9px}aside{padding:14px}}
 </style>
 <header><div><small>FORGEMESH　/　DEPTH</small><h1>Surface draft</h1></div><code id="counts"></code></header>
@@ -24,10 +28,24 @@ dt,footer{color:#a8c1cd;font-size:14px}dd{margin:0 0 12px;font:16px/1.6 monospac
 <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><label><input id="ids" type="checkbox"> Vertices</label></nav>
 </div><aside><label for="face">Inspect a polygon</label><select id="face"></select>
 <dl id="readout"></dl></aside></section>
+<aside id="profiles" hidden>
+<header><strong>Cross sections</strong><code id="stats"></code></header>
+<div id="charts" hidden>
+<section>
+<div><label for="row">Row · left to right <output id="v"></output></label>
+<input type="range" min="0" id="row"><canvas id="horizontal" aria-label="Height along this row"></canvas></div>
+<div><label for="column">Column · top to bottom <output id="u"></output></label>
+<input type="range" min="0" id="column"><canvas id="vertical" aria-label="Height down this column"></canvas></div>
+</section>
+<div id="sample" aria-live="polite"></div>
+<footer><span>Choose a point on either profile or move the sliders. Gaps are masked.</span>
+<span><span style="color:#ffcc7d">● Observed</span>　<code>━ Filtered</code> · cm toward camera</span></footer>
+</div></aside>
 <footer><span>Drag to rotate · Scroll to zoom · Translucent faces show shared corners</span><span>Surface only · cm</span></footer>
 <script>
 'use strict';
 const data=__SHEET__;
+const scan=__PROFILES__;
 const $=id=>document.getElementById(id), scene=$('scene'), face=$('face');
 const {vertices_cm:points,facets}=data;
 $('counts').textContent=points.length+' vertices  /  '+facets.length+' faces';
@@ -38,12 +56,13 @@ const radius=Math.max(...local.map(p=>Math.hypot(...p)));
 const bounds=[0,1].map(j=>data.uv_px.map(p=>p[j])).map(col=>[Math.min(...col),Math.max(...col)]);
 const frame=Math.min(...bounds.map(([lo,hi],j)=>(j?480:720)/(hi-lo)));
 let a=-.55,b=.58,zoom=1,drag=null,inputView=false;
+let sample=null;
 function draw(){
   const i=+face.value,active=facets[i],n=data.normals[i];
   const c=Math.cos(a),s=Math.sin(a),u=Math.cos(b),v=Math.sin(b),k=242*zoom/radius;
-  const xy=inputView
-    ? data.uv_px.map(p=>p.map((val,j)=>(j?280:400)+frame*zoom*(val-(bounds[j][0]+bounds[j][1])/2)))
-    : local.map(([x,y,z])=>[400+k*(c*x+s*z),280-k*(u*y+v*(s*x-c*z))]);
+  const inImage=p=>p.map((val,j)=>(j?280:400)+frame*zoom*(val-(bounds[j][0]+bounds[j][1])/2));
+  const project=([x,y,z])=>[400+k*(c*x+s*z),280-k*(u*y+v*(s*x-c*z))];
+  const xy=inputView?data.uv_px.map(inImage):local.map(project);
   $('front').setAttribute('aria-pressed',String(inputView));
   const shapes=facets.map((f,j)=>{
     const selected=j===i,color=selected?'#ffc465':data.samples[j]?'#72ddcc':'#bc95fa';
@@ -56,6 +75,10 @@ function draw(){
     shapes.push('<circle cx="'+x+'" cy="'+y+'" r="'+(selected?5:3)+'" fill="'+(selected?'#ffc465':'#b4eae7')+'"/>');
     if(selected||$('ids').checked)shapes.push('<text x="'+(x+7)+'" y="'+(y-6)+'">'+j+'</text>');
   });
+  if(sample){
+    const [x,y]=inputView?inImage(sample.pixel):project(sample.xyz.map((v,j)=>v-center[j]));
+    shapes.push('<circle cx="'+x+'" cy="'+y+'" r="7" fill="#ffb55a" stroke="white" stroke-width="2" pointer-events="none"/>');
+  }
   scene.innerHTML=shapes.join('');
   const error=data.rmse_cm[i],tilt=Math.acos(Math.min(1,Math.max(-1,n[2])))*180/Math.PI;
   const rows=[['Corner IDs',active.join(' → ')],['Tilt to image plane',tilt.toFixed(2)+'°'],
@@ -89,6 +112,75 @@ scene.onkeydown=e=>{
   e.preventDefault();inputView=false;a+=.1*((e.key==='ArrowRight')-(e.key==='ArrowLeft'));
   b+=.1*((e.key==='ArrowDown')-(e.key==='ArrowUp'));draw();
 };
-draw();
+function setupSections(){
+  $('profiles').hidden=false;
+  const {points,interior,interior_used}=data.scan;
+  $('stats').textContent=points+' points · '+interior+' interior · '+interior_used+' interior used';
+  if(!scan){
+    $('profiles').append('Large image. Open sections.npz or points.ply for the full sample data.');
+    return;
+  }
+  $('charts').hidden=false;
+  const {width:w,height:h}=scan,row=$('row'),col=$('column');
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(scan.samples):Uint8Array.from(atob(scan.samples),ch=>ch.charCodeAt(0));
+  scan.samples=null;
+  const view=new DataView(bytes.buffer),read=(i,k)=>view.getFloat32((5*i+k)*4,true);
+  const valid=i=>i>=0&&i<w*h&&Number.isFinite(read(i,2));
+  let lo=Infinity,hi=-Infinity,best=Infinity,first=0;
+  for(let i=0;i<w*h;i++)if(valid(i)){
+    lo=Math.min(lo,read(i,2),read(i,3));hi=Math.max(hi,read(i,2),read(i,3));
+    const cost=(i%w-w/2)**2+(Math.floor(i/w)-h/2)**2+(read(i,4)<0?w*w+h*h:0);
+    if(cost<best){best=cost;first=i}
+  }
+  row.max=h-1;col.max=w-1;row.value=Math.floor(first/w);col.value=first%w;
+  const pad=32;
+  function plot(canvas,count,index,selected){
+    const W=canvas.clientWidth,H=canvas.clientHeight,dpr=devicePixelRatio||1;
+    canvas.width=W*dpr;canvas.height=H*dpr;
+    const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+    const x=j=>pad+(W-2*pad)*(count===1 ? .5 : j/(count-1));
+    const y=z=>hi===lo?H/2:14+(hi-z)/(hi-lo)*(H-28);
+    ctx.font='11px monospace';ctx.fillStyle='#b1c7d2';
+    for(const z of new Set([lo,hi]))ctx.fillText(z.toFixed(1),0,y(z)+3);
+    ctx.fillRect(x(selected),3,1,H-6);
+    for(const key of [3,2]){
+      ctx.fillStyle=ctx.strokeStyle=key===2?'#ffcc7d':'#64decd';
+      ctx.beginPath();let start=true;
+      for(let j=0;j<count;j++){
+        const z=read(index(j),key);
+        if(!Number.isFinite(z)){start=true;continue}
+        if(start)ctx.moveTo(x(j),y(z));else ctx.lineTo(x(j),y(z));
+        start=false;
+        if(key===2||j===selected)ctx.fillRect(x(j)-1,y(z)-1,2,2);
+      }
+      ctx.lineWidth=key===2 ? .7 : 2.8;ctx.stroke();
+    }
+  }
+  function inspect(){
+    const x=+col.value,y=+row.value,i=y*w+x;
+    $('u').textContent=x;$('v').textContent=y;
+    plot($('horizontal'),w,j=>y*w+j,x);plot($('vertical'),h,j=>j*w+x,y);
+    sample=null;
+    if(valid(i)){
+      const xyz=[0,1,2].map(j=>read(i,j)),owner=read(i,4);
+      const rim=x===0||x===w-1||![i-w,i+w,i-1,i+1].every(valid);
+      sample={xyz,pixel:[x+.5,y+.5]};
+      if(owner>=0)face.value=owner;
+      $('sample').textContent=(rim?'Rim':'Interior')+' · '+(owner<0?'Unused':'Face '+(owner+1))+
+        ' · XYZ '+xyz.map(z=>z.toFixed(3)).join('  ')+' cm · Filtered Z '+read(i,3).toFixed(3)+' cm';
+    }else $('sample').textContent='Masked · No sample';
+    draw();
+  }
+  for(const [canvas,slider] of [[$('horizontal'),col],[$('vertical'),row]]){
+    slider.oninput=inspect;
+    canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);canvas.onpointermove(e)};
+    canvas.onpointermove=e=>{
+      if(!canvas.hasPointerCapture(e.pointerId))return;
+      slider.value=Math.round((e.offsetX-pad)/(canvas.clientWidth-2*pad)*slider.max);inspect();
+    };
+  }
+  window.addEventListener('resize',inspect);inspect();
+}
+if(data.scan)setupSections();else draw();
 </script>
 </html>

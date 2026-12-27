@@ -32,7 +32,7 @@ The bundled [ForgeMesh skill](.agents/skills/forgemesh-mecha/SKILL.md) guides th
 
 **Fit a shared model**　[Adjust linked parts with Ceres](docs/vision-alignment.md) across fixed views. Check the exported shapes against your masks and landmarks, then review the contacts that changed.
 
-**Build from depth**　[Fit a plane to each visible face](docs/depth-planes.md), rotate the shared corners in an offline draft, then export a single closed plate. A four-sided face keeps all four corners through editing.
+**Build from depth**　[Inspect horizontal and vertical sections](docs/depth-planes.md), fit each plane from its interior points and rotate the shared corners in an offline draft. Export a closed plate while keeping the editable quads.
 
 **Vision lab**　[Train a surface predictor](docs/vision-study.md) on local renders. Compare designs and lighting conditions, check painted flat controls and export a [bilingual study record](docs/vision-record.md) for review. The walkthrough includes an optional [Colab notebook](vision/surface-lab.ipynb).
 

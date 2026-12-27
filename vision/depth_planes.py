@@ -90,6 +90,23 @@ def _loops(uv, facets):
     return loops
 
 
+def _maps(depth, weights, pixels_per_unit, origin, distance):
+    z = np.require(depth, dtype=np.float64, requirements=["C", "A"])
+    w = np.ones_like(z) if weights is None else np.require(weights, dtype=np.float64, requirements=["C", "A"])
+    if (z.ndim != 2 or not 1 <= min(z.shape) <= max(z.shape) <= 4096 or w.shape != z.shape or
+            not np.isfinite(w).all() or (w < 0).any() or not np.isfinite(z[w > 0]).all()):
+        raise ValueError("expected matching maps with finite valid heights and nonnegative weights")
+    height, width = z.shape
+    center = (width / 2, height / 2) if origin is None else origin
+    sx, sy = np.broadcast_to(np.asarray(pixels_per_unit, dtype=float), (2,))
+    if len(center) != 2 or (distance is not None and distance <= 0):
+        raise ValueError("invalid camera")
+    camera = np.array([*center, sx, sy, 0 if distance is None else distance], dtype=np.float64)
+    if camera.shape != (5,):
+        raise ValueError("invalid camera")
+    return z, w, camera
+
+
 def lift(depth, uv, facets, *, pixels_per_unit=1., origin=None, distance=None,
          weights=None, ties=(), pins=(), margin=0.5, huber=1.):
     """Fit positive-toward-camera heights in the same units as the image plane.
@@ -100,11 +117,7 @@ def lift(depth, uv, facets, *, pixels_per_unit=1., origin=None, distance=None,
     triples where a zero weight fixes the height exactly. huber is in affine
     height units. Missing face support is reported as a NaN residual.
     """
-    z = np.require(depth, dtype=np.float64, requirements=["C", "A"])
-    w = np.ones_like(z) if weights is None else np.require(weights, dtype=np.float64, requirements=["C", "A"])
-    if (z.ndim != 2 or not 1 <= min(z.shape) <= max(z.shape) <= 4096 or w.shape != z.shape or
-            not np.isfinite(w).all() or (w < 0).any() or not np.isfinite(z[w > 0]).all()):
-        raise ValueError("expected matching maps with finite valid heights and nonnegative weights")
+    z, w, camera = _maps(depth, weights, pixels_per_unit, origin, distance)
     height, width = z.shape
     uv = np.require(uv, dtype=np.float64, requirements=["C", "A"])
     if (uv.ndim != 2 or uv.shape[1] != 2 or not 3 <= len(uv) <= 512 or
@@ -114,13 +127,6 @@ def lift(depth, uv, facets, *, pixels_per_unit=1., origin=None, distance=None,
     loops = _loops(uv, facets)
     sizes = np.array(list(map(len, loops)), dtype=np.int32)
     ids = np.array([i for face in loops for i in face], dtype=np.int32)
-    center = (width / 2, height / 2) if origin is None else origin
-    sx, sy = np.broadcast_to(np.asarray(pixels_per_unit, dtype=float), (2,))
-    if len(center) != 2 or (distance is not None and distance <= 0):
-        raise ValueError("invalid camera")
-    camera = np.array([*center, sx, sy, 0 if distance is None else distance], dtype=np.float64)
-    if camera.shape != (5,):
-        raise ValueError("invalid camera")
     pairs = np.array([_indices(row, 2, n) for row in ties], dtype=np.int32)
     fixed = np.array([(_indices([i], 1, n)[0], float(v), float(k)) for i, v, k in pins], dtype=np.float64)
     vertices, metrics = np.empty((n, 3)), np.empty((len(loops), 5))

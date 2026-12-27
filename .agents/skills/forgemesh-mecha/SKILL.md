@@ -28,7 +28,9 @@ Read the illustrated forearm example in [English](references/white-armor.md) or 
 
 Follow the outer rim across views. A raised center and two wings can share one uninterrupted sheet. Look for a gap, a visible edge thickness or independent motion before splitting them. Keep each broad quad free of diagonals.
 
-When depth is available, [fit the planes directly](../../../docs/depth-planes.md) before step 5. Calibrate relative depth with landmarks in a second view. Mask occlusions, reuse shared vertex IDs and inspect the resulting normals. Repeat with constant depth and the same calibration to identify which coordinates the observations actually change. Test accuracy separately with a view or landmarks held out of the fit.
+When depth is available, [fit the planes directly](../../../docs/depth-planes.md) before step 5. Calibrate relative depth with landmarks in a second view. Mask occlusions and reuse shared vertex IDs. Use `--scan-radius 4 --draft` to inspect both rows and columns through each face. Retain interior samples and interval endpoints. Break the profile at gaps. Check a possible ridge or valley on neighboring sections and another view before adding an edge. Keep paint marks within one polygon.
+
+Check the interior count used by the fit, then inspect the normals and shared corners from the side. Replace only the interior heights with their weighted mean while keeping the contour and calibration fixed to measure sensitivity. Test accuracy separately with a view or landmarks held out of the fit.
 
 ## Verify the assembly and delivery
 

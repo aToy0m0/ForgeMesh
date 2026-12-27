@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(ForgeMeshDepth LANGUAGES CXX)
 find_package(Eigen3 3.4 CONFIG REQUIRED)
-add_library(forge_depth SHARED lift.cpp)
+add_library(forge_depth SHARED lift.cpp scan.cpp)
 target_compile_features(forge_depth PRIVATE cxx_std_17)
 target_link_libraries(forge_depth PRIVATE Eigen3::Eigen)
 if(MSVC)

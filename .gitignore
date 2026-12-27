@@ -187,3 +187,7 @@
 !/vision/depth_planes.py
 !/vision/test_depth_planes.py
 !/vision/lift.py
+!/vision/depth/camera.h
+!/vision/depth/scan.cpp
+!/vision/scanlines.py
+!/vision/test_scanlines.py

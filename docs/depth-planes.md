@@ -14,6 +14,7 @@ Use NumPy, a C++17 compiler, CMake 3.16 or newer and an Eigen 3.4 installation w
 cmake -S vision/depth -B vision/depth/build -DCMAKE_BUILD_TYPE=Release
 cmake --build vision/depth/build --config Release
 python vision/test_depth_planes.py
+python vision/test_scanlines.py
 ```
 
 Check that the native tests ran. An absent library skips the native suite and an absent PyTorch installation skips the checkpoint test. The plate tool reports a missing library directly.
@@ -50,6 +51,30 @@ python vision/lift.py drawing.json height.npy finished
 Open `inspection/preview.html` locally. Drag the sheet, choose a face and inspect its corner IDs, normal, sample count and residual. The three quads share eight vertices. The central face spans vertices 1, 2, 6 and 5. Its heights are 7, 7, 9 and 9 cm. Its tilt is about 11.31°. The draft shows all faces through the sheet.
 
 `finished/plate.json` keeps those polygons and adds the backing. `finished/plate.glb` contains triangles for rendering. Reopen the GLB to check the rim, mounting surface and moving neighbors. The reference only measures the visible side.
+
+## Inspect the inside of the contour
+
+Run the example again with a profile on every row and column. The radius sets the maximum number of neighbors on **each side**, from 2 to 32 pixels. Remove `--draft` and choose another output folder to export the plate.
+
+```sh
+python vision/lift.py drawing.json height.npy sections --scan-radius 4 --draft
+```
+
+Open `sections/preview.html`. Pick a point on either graph or move a slider. The same sample lights up on the rotating sheet. The example contains 2,560 observations, 2,356 inside the rim and 2,204 interior observations used by the planes. Moving the column across either shoulder changes the selected face. Each pixel contributes at most one observation, even at the intersection of two profiles.
+
+1. Set zero weight on background and occluded pixels. Each gap ends a run. A sample with valid neighbors on all four sides counts as interior.
+2. At each sample the native extension fits one line on each side of the center, excluding the center. It reports the angle between tangents and the difference in predicted height at the center. These diagnostics can cross a fold. Each side needs at least two samples.
+3. The first fit identifies the polygon that owns each pixel. To refine height, the lines stop at that polygon's boundary or margin. The two directions contribute according to their residuals and the agreement of their predictions. The original observation remains in the estimate. A jump larger than the noise allowance suppresses the contribution of that direction. The second plane fit uses these heights and weights. It keeps the original polygon loops.
+
+| Local output | Contents |
+|---|---|
+| `points.ply` | Original XYZ observations in cm, row order, without masked pixels. |
+| `sections.npz` | `xyz_cm`, `filtered_cm`, `weights`, `bend_deg`, `step_cm`, `rim`, `rows`, `columns`. In the last dimension of a bend or step array, index 0 follows the row and index 1 follows the column. Positive bend indicates a crest, negative a valley. A positive step rises toward the camera going right or down. Missing estimates are NaN. |
+| `owner.npy` | Zero-based face ID or −1 for an unused point. Compare it with `rim` to tell which interior points influenced the fit. |
+
+Rows and columns store `[line, first, end)` in zero-based pixel indices. Rim bits 1 and 2 mark row starts and ends, 4 and 8 column starts and ends. Check validity before interpreting a zero rim. A masked pixel has no XYZ. The browser embeds 32-bit samples for up to 1,048,576 pixels. Larger inputs retain the counts, full-precision files and surface preview.
+
+To test sensitivity, keep the same contour, anchors and calibration and replace only interior heights with their weighted mean. Compare the recovered corners and normals. For accuracy, measure separately against landmarks or views excluded from fitting. These sections describe visible surfaces. They cannot reveal hidden structure or determine material thickness.
 
 ## Use a part crop
 
